@@ -42,7 +42,7 @@ main:focus, dialog:focus { outline: none; }
 .versao.nova > span { background: var(--coral); color: var(--tinta); font-weight: 700; } .versao.nova svg { color: inherit; }
 .versao.girando svg { animation: gira 1s linear infinite; } @keyframes gira { to { transform: rotate(360deg); } }
 .abas { max-width: var(--largura); margin: 0 auto; display: flex; padding: 0 16px; }
-.abas a { flex: 1; text-align: center; padding: 12px 8px; min-height: 48px; font-weight: 600; color: var(--cinza); text-decoration: none; border-bottom: 4px solid transparent; }
+.abas a { flex: 1; text-align: center; padding: 12px 4px; min-height: 48px; font-weight: 600; color: var(--cinza); text-decoration: none; border-bottom: 4px solid transparent; }
 .abas a[aria-current] { color: var(--verde); font-weight: 700; border-color: var(--coral); }
 #tela { max-width: var(--largura); margin: 0 auto; padding: 16px 16px calc(var(--menu) + var(--baixo) + 32px); display: flex; flex-direction: column; gap: 16px; }
 #menu { position: fixed; inset: auto 0 0; z-index: 5; background: var(--branco); border-top: 1px solid var(--linha); padding-bottom: var(--baixo); display: flex; justify-content: center; }
@@ -74,7 +74,7 @@ main:focus, dialog:focus { outline: none; }
 .lista li.dias-aluno { border-top: 0; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .linha:active { background: var(--verde-claro); }
 .linha:focus-visible { outline-offset: -3px; }
-.linha .meio { flex: 1; min-width: 0; }
+.linha .meio { flex: 1; min-width: 0; } .linha .meio .menor { display: block; }
 .linha .fim { text-align: right; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .linha strong { font-weight: 700; display: block; line-height: 1.25; }
 .selo { width: 42px; height: 42px; border-radius: 50%; background: var(--verde-claro); color: var(--verde); font-weight: 700; display: grid; place-items: center; flex: none; }
@@ -170,6 +170,10 @@ select.entrada { appearance: none; padding-right: 40px; background: var(--branco
 .fichas { display: flex; flex-wrap: wrap; gap: 8px; }
 .ficha { display: flex; align-items: center; min-height: 44px; padding-left: 14px; border-radius: 22px; background: var(--fundo); border: 1px solid var(--linha); font-size: 16px; font-weight: 600; min-width: 0; }
 .ficha button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--cinza); flex: none; } .ficha svg { width: 18px; height: 18px; }
+.grupos { display: flex; flex-wrap: wrap; gap: 8px; max-height: 128px; overflow-y: auto; } .grupo { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 6px 16px 6px 12px; border-radius: 24px; border: 1.5px solid var(--verde); color: var(--verde); font-weight: 700; } .grupo svg { width: 20px; height: 20px; }
+.grupo[aria-pressed=true] { background: var(--verde); color: var(--branco); } .editar { color: var(--verde); font-weight: 700; }
+/* A lista encolhe para o botão "Pronto" caber sempre na tela. */
+#folha:has(.marcar) > form { max-height: inherit; } #folha .marcar { flex: 0 1 auto; min-height: 100px; }
 .marcar { display: flex; flex-direction: column; gap: 8px; max-height: 42dvh; overflow-y: auto; margin: 0 -4px; padding: 4px; } .marcar > * { flex: none; width: 100%; } .marcar button.escolha { color: var(--verde); }
 .escolha:has(:disabled) { opacity: .6; }
 .total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 4px; font-weight: 700; } .total span:last-child { font-size: 22px; }

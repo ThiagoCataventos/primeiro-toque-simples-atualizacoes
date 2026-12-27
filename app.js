@@ -55,13 +55,13 @@ const rota = () => { const [tela = '', id = ''] = location.hash.replace(/^#\/?/,
 const ir = (hash) => { location.hash = hash; };
 const sair = (reserva) => (ui.passos > 0 ? history.back() : location.replace(reserva));
 
-const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, evento: telaEvento, copia: telaCopia };
+const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, categoria: telaCategoria, evento: telaEvento, copia: telaCopia };
 function desenhar({ foco } = {}) {
   const r = rota(), fazer = TELAS[r.tela] ?? telaCalendario, manter = document.activeElement?.id, altura = scrollY, mudou = ui.tela !== r.hash;
   const { titulo, corpo, voltar, abas, acao } = fazer(r);
   $('#topo').innerHTML = junta(h`<div class="faixa">${voltar ? h`<button class="redondo" data-acao="voltar" data-para="${voltar}" aria-label="Voltar">${ico('voltar')}</button>` : h`<img src="icones/escudo.png" alt="">`}<h1>${titulo}</h1>${acao}</div>${abas}`);
   $('#tela').innerHTML = junta(corpo);
-  document.body.classList.toggle('formulario', ['aluno', 'servico', 'evento'].includes(r.tela));
+  document.body.classList.toggle('formulario', ['aluno', 'servico', 'categoria', 'evento'].includes(r.tela));
   const aba = voltar ? voltar.split('/')[1] : (TELAS[r.tela] ? r.tela : 'calendario');
   $('#menu').innerHTML = junta([['calendario', 'Calendário', '#/calendario'], ['pagamentos', 'Pagamentos', '#/pagamentos'], ['cadastro', 'Cadastro', '#/cadastro/alunos']].map(([n, t, para]) => h`<a href="${para}" ${aba === n ? new Pagina('aria-current="page"') : ''}><span>${ico(n)}</span>${t}</a>`));
   document.title = `${titulo} · Primeiro Toque`; ui.tela = r.hash;
@@ -91,7 +91,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.11.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.12.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -173,10 +173,10 @@ function telaPagamentos() {
     : estado.alunos.some((a) => a.planos.length) ? h`<p class="menor" style="text-align:center;padding:24px 0">Nenhuma mensalidade neste mês.</p>` : vazio('pagamentos', 'Nenhuma mensalidade', 'Quando você cadastrar um aluno e escolher o serviço dele, a mensalidade aparece aqui sozinha todo mês.', estado.servicos.length ? ['Cadastrar aluno', '#/aluno/novo'] : ['Cadastrar serviço', '#/servico/novo'])}` };
 }
 
-// Cadastro: abas Alunos e Serviços ----------------------------------------------
+// Cadastro: abas Alunos, Serviços e Categorias ----------------------------------------------
 function telaCadastro({ id }) {
-  const servicos = id === 'servicos', aba = (para, texto, ativa) => h`<a href="#/cadastro/${para}" data-acao="aba" ${ativa && new Pagina('aria-current="page"')}>${texto}</a>`;
-  return { titulo: 'Cadastro', acao: h`<a class="redondo" href="#/copia" aria-label="Cópia de segurança">${ico('copia')}</a>`, abas: h`<nav class="abas" aria-label="Tipo de cadastro">${aba('alunos', 'Alunos', !servicos)}${aba('servicos', 'Serviços', servicos)}</nav>`, corpo: servicos ? abaServicos() : abaAlunos() };
+  const qual = ['servicos', 'categorias'].includes(id) ? id : 'alunos', aba = (para, texto) => h`<a href="#/cadastro/${para}" data-acao="aba" ${qual === para && new Pagina('aria-current="page"')}>${texto}</a>`;
+  return { titulo: 'Cadastro', acao: h`<a class="redondo" href="#/copia" aria-label="Cópia de segurança">${ico('copia')}</a>`, abas: h`<nav class="abas" aria-label="Tipo de cadastro">${aba('alunos', 'Alunos')}${aba('servicos', 'Serviços')}${aba('categorias', 'Categorias')}</nav>`, corpo: { alunos: abaAlunos, servicos: abaServicos, categorias: abaCategorias }[qual]() };
 }
 function abaAlunos() {
   if (!estado.alunos.length) return vazio('alunos', 'Nenhum aluno ainda', estado.servicos.length ? 'Cadastre o aluno e escolha o serviço, o sub nome e os dias dele.' : 'Dica: cadastre primeiro os serviços. Assim você já escolhe os dias e o valor de cada aluno.', ['Cadastrar aluno', '#/aluno/novo']);
@@ -185,7 +185,7 @@ function abaAlunos() {
 }
 function achados() {
   const b = D.semAcento(ui.busca), l = estado.alunos.filter((a) => !b || D.semAcento(`${a.nome} ${a.responsavel}`).includes(b)).sort(D.porNome), grupo = (ativo) => l.filter((a) => a.ativo === ativo);
-  const linhas = (g) => h`<ul class="lista">${g.map((a) => h`<li><a class="linha" href="#/aluno/${a.id}"><span class="selo" aria-hidden="true">${iniciais(a.nome)}</span><span class="meio"><strong>${a.nome}</strong><span class="menor">${D.planosDoAluno(estado, a).map((p) => [D.textoPlano(p), a.ativo && D.faltaEscolher(p.dias, p.hora)].filter(Boolean).join(', ')).join(' + ') || 'Sem serviço'}</span></span>${a.planos.length > 0 && h`<strong class="num">${D.dinheiro(D.valorDoAluno(estado, a))}</strong>`}</a></li>`)}</ul>`;
+  const linhas = (g) => h`<ul class="lista">${g.map((a) => h`<li><a class="linha" href="#/aluno/${a.id}"><span class="selo" aria-hidden="true">${iniciais(a.nome)}</span><span class="meio"><strong>${a.nome}</strong>${estado.categorias.length > 0 && h`<span class="menor">Categoria: ${D.categoriaDe(estado, a)?.nome ?? 'nenhuma'}</span>`}<span class="menor">${D.planosDoAluno(estado, a).map((p) => [D.textoPlano(p), a.ativo && D.faltaEscolher(p.dias, p.hora)].filter(Boolean).join(', ')).join(' + ') || 'Sem serviço'}</span></span>${a.planos.length > 0 && h`<strong class="num">${D.dinheiro(D.valorDoAluno(estado, a))}</strong>`}</a></li>`)}</ul>`;
   return !l.length ? h`<p class="menor" style="text-align:center">Nenhum aluno com este nome.</p>` : h`${grupo(true).length > 0 && h`<p class="menor">${plural(grupo(true).length, 'aluno ativo', 'alunos ativos')}</p>${linhas(grupo(true))}`}${grupo(false).length > 0 && h`<p class="menor">${plural(grupo(false).length, 'inativo', 'inativos')}</p>${linhas(grupo(false))}`}`;
 }
 const soServicos = () => estado.servicos.filter((s) => !D.ehProduto(s));
@@ -195,6 +195,24 @@ function abaServicos() {
   if (!estado.servicos.length) return h`${vazio('servicos', 'Nenhum serviço ainda', 'Exemplo: Futebol, com os sub nomes Sub-7 e Sub-9. Cada sub nome tem a sua lista de dias e valores.', ['Cadastrar serviço', '#/servico/novo'])}${novoProduto}<p class="menor" style="text-align:center">Produto é cobrado uma única vez, como um uniforme.</p>`;
   return h`<a class="botao" href="#/servico/novo">${ico('mais')}Cadastrar serviço</a>${novoProduto}${servicos.map((s) => h`<a class="cartao treino" style="--cor:${CORES[estado.servicos.indexOf(s) % CORES.length]};color:inherit;text-decoration:none" href="#/servico/${s.id}"><div class="pilha" style="gap:12px">${topo(s)}${s.subs.map((x) => { const n = D.alunosDe(estado, { subId: x.id }).filter((a) => a.ativo).length; return h`<div><h3>${x.nome}${n > 0 && h` <span class="menor">(${plural(n, 'aluno', 'alunos')})</span>`}</h3>${x.opcoes.map((o) => linha(D.textoOpcao(o), D.dinheiro(o.valor)))}</div>`; })}</div></a>`)}
     ${produtos.length > 0 && h`<h2>Produtos</h2>${produtos.map((s) => { const abertos = D.turmasDoServico(estado, s.id); return h`<a class="cartao pilha" style="gap:8px;color:inherit;text-decoration:none" href="#/servico/${s.id}">${topo(s)}${s.subs.map((x) => { const n = abertos[x.opcoes[0].id]?.length; return linha(h`${x.nome || 'Cobrado uma vez'}${n > 0 && h` <span class="menor">(${n} em aberto)</span>`}`, D.dinheiro(x.opcoes[0].valor)); })}</a>`; })}`}`;
+}
+
+function abaCategorias() {
+  if (!estado.categorias.length) return vazio('alunos', 'Nenhuma categoria ainda', 'Exemplo: Sub-7, Sub-9 ou Feminino. Cada aluno fica em uma, e no evento você coloca a categoria inteira de uma vez.', ['Cadastrar categoria', '#/categoria/novo']);
+  const sem = estado.alunos.filter((a) => a.ativo && !D.categoriaDe(estado, a)).sort(D.porNome);
+  return h`<a class="botao" href="#/categoria/novo">${ico('mais')}Cadastrar categoria</a>
+    <ul class="lista">${D.categorias(estado).map((c) => { const n = D.alunosDaCategoria(estado, c.id).filter((a) => a.ativo).length; return h`<li><a class="linha" href="#/categoria/${c.id}"><span class="selo">${ico('alunos')}</span><span class="meio"><strong>${c.nome}</strong><span class="menor">${n ? plural(n, 'aluno', 'alunos') : 'Nenhum aluno ainda'}</span></span><span class="menor editar">Editar</span></a></li>`; })}</ul>
+    ${sem.length > 0 && h`<section class="cartao pilha"><div><h2>Sem categoria (${sem.length})</h2><p class="menor">Toque no nome para escolher a categoria.</p></div>${nomesClicaveis(sem)}</section>`}`;
+}
+// Formulário da categoria: o nome e os alunos dela.
+function telaCategoria({ id }) {
+  if (!abrirForm('categoria', id, () => ({ id: D.novoId(), nome: '' }))) return { ...sumiu, voltar: '#/cadastro/categorias' };
+  const c = ui.form.dados; ui.form.novos ??= []; ui.form.alunos ??= D.alunosDaCategoria(estado, c.id).map((a) => a.id); const l = nomesDe(ui.form.alunos);
+  return { titulo: ui.form.novo ? 'Nova categoria' : 'Editar categoria', voltar: '#/cadastro/categorias', corpo: h`<form class="pilha" id="form" data-enviar="salvarCategoria" novalidate>
+    <section class="cartao pilha">${campo('nome', 'Nome da categoria', { extra: 'placeholder="Sub-7" maxlength="60"' })}
+      <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${!a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDaCategoria" data-id="${a.id}" aria-label="Tirar ${a.nome} desta categoria">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-categoria" data-acao="alunosCategoria">${ico('alunos')}Adicionar alunos</button></div></section>
+    ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarCategoria">Excluir categoria</button>`}
+    <div class="salvar"><button class="botao">${ico('certo')}Salvar categoria</button></div></form>` };
 }
 
 // Formulário do serviço ----------------------------------------------------------
@@ -254,7 +272,7 @@ function telaEvento({ id }) {
     <section class="cartao pilha">${campo('titulo', 'O que é', { extra: 'placeholder="Jogo, reunião, feriado" maxlength="80"' })}<div class="dois">${campo('data', 'Dia', { tipo: 'data' })}${campo('hora', 'Horário', { tipo: 'hora' })}</div>${campo('obs', 'Observação', { extra: 'maxlength="200"' })}</section>
     <h2>Alunos e valor (opcional)</h2>
     <section class="cartao pilha">${campo('valor', 'Valor por aluno', { tipo: 'dinheiro' })}
-      <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${pagou.has(a.id) ? ': já pagou' : !a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDoEvento" data-id="${a.id}" aria-label="Tirar ${a.nome} deste evento">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-evento" data-acao="alunosEvento">${ico('alunos')}Adicionar alunos</button></div>
+      <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${pagou.has(a.id) ? ': já pagou' : !a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDoEvento" data-id="${a.id}" aria-label="Tirar ${a.nome} deste evento">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-evento" data-acao="alunosEvento" ${gruposDeAlunos().length > 0 && new Pagina('aria-label="Adicionar alunos ou categoria"')}>${gruposDeAlunos().length ? h`${ico('mais')}Alunos ou categoria` : h`${ico('alunos')}Adicionar alunos`}</button></div>
       <p class="menor">Cada aluno recebe uma cobrança em Pagamentos, que vence no dia do evento. Sem valor, ninguém é cobrado.${pagou.size > 0 && ' O que já foi pago não muda.'}</p></section>
     ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarEvento">Excluir evento</button>`}
     <div class="salvar"><button class="botao">${ico('certo')}Salvar evento</button></div></form>` };
@@ -282,7 +300,7 @@ function telaAluno({ id }) {
   const a = ui.form.dados, atual = D.mesDe(hoje), inicio = D.inicioDaCobranca(a), meses = [...new Set([inicio, ...Array.from({ length: 19 }, (_, i) => D.somarMes(atual, i - 12))])].sort();
   ui.form.cobrava ??= !ui.form.novo && D.cobra(estado, a);
   return { titulo: ui.form.novo ? 'Novo aluno' : 'Editar aluno', voltar: '#/cadastro/alunos', corpo: h`<form class="pilha" id="form" data-enviar="salvarAluno" novalidate>
-    <section class="cartao pilha">${campo('nome', 'Nome do aluno', { extra: 'maxlength="80" autocapitalize="words"' })}${campo('nascimento', D.ehData(a.nascimento) && a.nascimento <= hoje ? `Nascimento (${plural(D.idade(a.nascimento, hoje), 'ano', 'anos')})` : 'Nascimento', { tipo: 'digitada' })}${campo('responsavel', 'Responsável', { extra: 'maxlength="80" autocapitalize="words"' })}${campo('whatsapp', 'WhatsApp do responsável', { tipo: 'telefone', extra: 'placeholder="(11) 98765-4321"' })}</section>
+    <section class="cartao pilha">${campo('nome', 'Nome do aluno', { extra: 'maxlength="80" autocapitalize="words"' })}${lista('categoria', 'Categoria', [['', estado.categorias.length ? 'Escolha na lista' : 'Nenhuma cadastrada'], ...D.categorias(estado).map((c) => [c.id, c.nome])], D.categoriaDe(estado, a)?.id ?? '')}${!estado.categorias.length && h`<p class="menor" style="margin-top:-10px">Para criar, use a aba Categorias do Cadastro.</p>`}${campo('nascimento', D.ehData(a.nascimento) && a.nascimento <= hoje ? `Nascimento (${plural(D.idade(a.nascimento, hoje), 'ano', 'anos')})` : 'Nascimento', { tipo: 'digitada' })}${campo('responsavel', 'Responsável', { extra: 'maxlength="80" autocapitalize="words"' })}${campo('whatsapp', 'WhatsApp do responsável', { tipo: 'telefone', extra: 'placeholder="(11) 98765-4321"' })}</section>
     <h2>Serviços${estado.servicos.some(D.ehProduto) && ' e produtos'} do aluno</h2>${estado.servicos.length ? servicosDoAluno(a) : h`<section class="cartao"><p>Você ainda não cadastrou nenhum serviço. Pode salvar o aluno assim e escolher o serviço depois.</p></section>`}
     <h2>Mensalidade</h2><section class="cartao pilha"><div class="dois">${lista('vencimento', 'Dia do vencimento', Array.from({ length: 31 }, (_, i) => [i + 1, `Dia ${i + 1}`]), a.vencimento, true)}${lista('cobrarDesde', 'Primeiro mês', meses.map((m) => [m, `${D.MESES[Number(m.slice(5)) - 1].slice(0, 3)}/${m.slice(0, 4)}`]), inicio)}</div>${a.planos.length > 0 && h`<p class="total"><span>Total por mês</span><span class="num">${D.dinheiro(D.valorDoAluno(estado, a))}</span></p>`}</section>
     <section class="cartao pilha">${campo('obs', 'Observações', { tipo: 'longo', extra: 'maxlength="1000"' })}${!ui.form.novo && h`<fieldset class="campo"><legend>Situação</legend><div class="formas">${[['sim', 'Ativo', a.ativo], ['nao', 'Inativo', !a.ativo]].map(([v, t, m]) => h`<label><input type="radio" name="ativo" id="c-ativo-${v}" data-campo="ativo" data-tipo="simnao" data-redesenha value="${v}" ${m && new Pagina('checked')}>${t}</label>`)}</div><p class="menor">Inativo sai do calendário e não gera mensalidade nova.</p></fieldset>`}</section>
@@ -328,10 +346,13 @@ function folhaCobranca(id) {
       <div class="acoes"><button class="botao">${ico('certo')}Confirmar recebimento</button><button type="button" class="botao texto" data-acao="dispensar" data-id="${id}">Não cobrar este ${coisa || 'mês'}</button></div></form>`), ui.folha);
 }
 // Folha para marcar alunos, no serviço, no produto e no evento. Também cadastra aluno novo, só com o nome.
-// "onde" conta a situação do aluno na lista, e "usar" recebe os escolhidos.
-function folhaAlunos({ marcados, texto, aviso, onde, usar, evento }) {
-  ui.folha = { ids: new Set(marcados), novos: [], busca: '', onde, usar, evento };
+// "onde" conta a situação do aluno na lista, e "usar" recebe os escolhidos. "grupos" mostra as categorias, para marcar todos de uma vez.
+const gruposDeAlunos = () => D.categorias(estado).map((c) => ({ ...c, ids: D.alunosDaCategoria(estado, c.id).filter((a) => a.ativo).map((a) => a.id) })).filter((g) => g.ids.length);
+const botoesGrupo = () => gruposDeAlunos().map((g) => { const todos = g.ids.every((id) => ui.folha.ids.has(id)); return h`<button type="button" class="grupo" id="g-${g.id}" data-acao="marcarCategoria" data-id="${g.id}" aria-pressed="${String(todos)}">${ico(todos ? 'certo' : 'mais')}${g.nome} (${g.ids.length})</button>`; });
+function folhaAlunos({ marcados, texto, aviso, onde, usar, soNome = false, grupos = false }) {
+  ui.folha = { ids: new Set(marcados), novos: [], busca: '', onde, usar, soNome };
   abrirFolha(h`<form data-enviar="nomeDigitado" novalidate><div><h2 id="folha-titulo">Adicionar alunos</h2><p class="menor">${texto}</p>${aviso && h`<p class="menor">${aviso}</p>`}</div>
+    ${grupos && gruposDeAlunos().length > 0 && h`<div class="campo"><span class="rotulo" id="r-grupos">Marcar a categoria inteira</span><div class="grupos" id="grupos" role="group" aria-labelledby="r-grupos">${botoesGrupo()}</div></div>`}
     <div class="campo"><label for="busca-aluno">Buscar ou cadastrar aluno</label><input class="entrada" id="busca-aluno" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="80" placeholder="Nome do aluno"></div>
     <div id="marcar" class="marcar">${listaMarcar()}</div><button type="button" class="botao" id="usar-turma" data-acao="usarTurma">${textoTurma()}</button></form>`, ui.folha);
 }
@@ -346,17 +367,22 @@ function folhaTurma(i, j) {
 }
 function folhaAlunosEvento() {
   const e = ui.form.dados, pagos = new Map(D.cobrancasDoEvento(estado, e.id).filter((c) => c.pagoEm).map((c) => [c.alunoId, c.pagoEm]));
-  folhaAlunos({ evento: true, marcados: e.alunos, texto: [e.titulo.trim() || 'Evento', e.valor > 0 && `${D.dinheiro(e.valor)} por aluno`].filter(Boolean).join(', '), onde: (a) => pagos.has(a.id) && `Já pagou em ${D.dataBr(pagos.get(a.id))}.`, usar: (ids) => { e.alunos = ids; } });
+  folhaAlunos({ soNome: true, grupos: true, marcados: e.alunos, texto: [e.titulo.trim() || 'Evento', e.valor > 0 && `${D.dinheiro(e.valor)} por aluno`].filter(Boolean).join(', '), onde: (a) => pagos.has(a.id) && `Já pagou em ${D.dataBr(pagos.get(a.id))}.`, usar: (ids) => { e.alunos = ids; } });
+}
+function folhaAlunosCategoria() {
+  const c = ui.form.dados;
+  folhaAlunos({ soNome: true, marcados: ui.form.alunos, texto: c.nome.trim() || 'Categoria', onde: (a) => { const outra = D.categoriaDe(estado, a); return outra && outra.id !== c.id && `Está em ${outra.nome}. Se marcar, troca.`; }, usar: (ids) => { ui.form.alunos = ids; } });
 }
 const textoTurma = () => `Pronto (${plural(ui.folha.ids.size, 'aluno', 'alunos')})`;
 const achadosTurma = () => { const f = ui.folha, b = D.semAcento(f.busca); return todosAlunos().filter((a) => (b ? D.semAcento(a.nome).includes(b) : a.ativo || f.ids.has(a.id))).sort(D.porNome); };
 const daParaCadastrar = () => { const b = D.semAcento(ui.folha.busca); return b.length > 1 && !achadosTurma().some((a) => D.semAcento(a.nome) === b); };
 function listaMarcar() {
   const f = ui.folha, l = achadosTurma();
-  const onde = (a) => (f.novos.includes(a) || ui.form.novos.includes(a) ? `Aluno novo${f.evento ? '' : `, vence dia ${a.vencimento}`}. Complete depois em Alunos.` : !a.ativo ? 'Inativo. Para usar, reative no cadastro dele.' : f.onde(a) || D.planosDoAluno(estado, a).map(D.textoPlano).join(' + ') || 'Sem serviço');
+  const onde = (a) => (f.novos.includes(a) || ui.form.novos.includes(a) ? `Aluno novo${f.soNome ? '' : `, vence dia ${a.vencimento}`}. Complete depois em Alunos.` : !a.ativo ? 'Inativo. Para usar, reative no cadastro dele.' : f.onde(a) || D.planosDoAluno(estado, a).map(D.textoPlano).join(' + ') || 'Sem serviço');
   return h`${daParaCadastrar() && h`<button type="button" class="escolha" data-acao="cadastrarNome">${ico('mais')}<span>Cadastrar “${f.busca.trim()}”</span></button>`}${l.map((a) => h`<label class="escolha"><input type="checkbox" data-marcar="${a.id}" ${f.ids.has(a.id) && new Pagina('checked')} ${!a.ativo && !f.ids.has(a.id) && new Pagina('disabled')}><span>${a.nome}<small class="menor">${onde(a)}</small></span></label>`)}${!l.length && !f.busca && h`<p class="menor">Nenhum aluno cadastrado ainda. Escreva o nome acima para cadastrar.</p>`}`;
 }
-function mudouTurma() { $('#marcar').innerHTML = junta(listaMarcar()); $('#usar-turma').textContent = textoTurma(); }
+function mudouTurma() { $('#marcar').innerHTML = junta(listaMarcar()); mudouMarcados(); }
+function mudouMarcados() { const g = $('#grupos'), manter = document.activeElement?.id; $('#usar-turma').textContent = textoTurma(); if (g) { g.innerHTML = junta(botoesGrupo()); if (manter?.startsWith('g-')) document.getElementById(manter)?.focus({ preventScroll: true }); } }
 function cadastrarNome() { const f = ui.folha, a = { ...D.novoAluno(hoje), nome: f.busca.trim() }; f.novos.push(a); f.ids.add(a.id); limparBusca(); }
 function limparBusca() { ui.folha.busca = ''; $('#busca-aluno').value = ''; mudouTurma(); $('#marcar').scrollTop = 0; }
 
@@ -371,6 +397,13 @@ const ACOES = {
   mesPag: (b) => { ui.mesPag = D.somarMes(ui.mesPag, Number(b.n)); desenhar(); },
   dia: (b) => { ui.dia = b.dia; desenhar(); }, filtro: (b) => { ui.filtro = b.filtro; desenhar(); },
   alunosEvento: () => folhaAlunosEvento(), tirarDoEvento: (b) => { const e = ui.form.dados; e.alunos = e.alunos.filter((id) => id !== b.id); mexeu(); desenhar(); },
+  alunosCategoria: () => folhaAlunosCategoria(), tirarDaCategoria: (b) => { ui.form.alunos = ui.form.alunos.filter((id) => id !== b.id); mexeu(); desenhar(); },
+  // Marca todos da categoria. Se todos já estavam marcados, desmarca.
+  marcarCategoria: (b) => { const { ids } = ui.folha, l = gruposDeAlunos().find((g) => g.id === b.id).ids, tirar = l.every((id) => ids.has(id)); for (const id of l) ids[tirar ? 'delete' : 'add'](id); mudouTurma(); },
+  apagarCategoria: async () => {
+    const c = ui.form.dados, n = D.alunosDaCategoria(estado, c.id).length;
+    if (await perguntar('Excluir a categoria?', `${c.nome} sai da lista.${n ? ` ${plural(n, 'aluno fica', 'alunos ficam')} sem categoria, mas o cadastro ${n === 1 ? 'dele' : 'deles'} continua.` : ''}`, 'Excluir') && mudar((e) => D.apagarCategoria(e, c.id))) terminou('Categoria excluída.', '#/cadastro/categorias');
+  },
   concluirAula: (b) => { let feita; if (mudar((e) => { feita = D.concluirAula(e, ui.dia, b.sub, b.hora, hoje); })) { recado(feita ? 'Aula concluída.' : 'Aula em aberto de novo.'); desenhar(); } },
   concluirEvento: (b) => { if (mudar((e) => D.concluirEvento(e, b.id, hoje))) { recado(estado.eventos.find((x) => x.id === b.id).concluidoEm ? 'Evento concluído.' : 'Evento em aberto de novo.'); desenhar(); } },
   apagarEvento: async () => {
@@ -423,6 +456,10 @@ const ENVIOS = {
     s.nome = s.nome.trim(); for (const x of s.subs) { x.nome = x.nome.trim(); for (const o of x.opcoes) { if (o.livre) o.dias = []; else delete o.livre; if (!o.hora) delete o.hora; o.dias.sort((a, b) => a - b); } }
     const { turmas, novos } = ui.form; if (mudar((e) => D.guardarServico(e, s, turmas, novos, hoje))) terminou(D.ehProduto(s) ? 'Produto salvo.' : 'Serviço salvo.', '#/cadastro/servicos');
   },
+  salvarCategoria: () => {
+    const { dados, alunos, novos } = ui.form, erros = D.conferirCategoria(dados, estado.categorias); if (Object.keys(erros).length) return mostrarErros(erros);
+    if (mudar((e) => D.guardarCategoria(e, { ...dados, nome: dados.nome.trim() }, alunos, novos))) terminou('Categoria salva.', '#/cadastro/categorias');
+  },
   salvarAluno: async () => {
     const a = ui.form.dados, erros = D.conferirAluno(a, hoje, estado); if (Object.keys(erros).length) return mostrarErros(erros);
     for (const k of ['nome', 'responsavel', 'obs']) a[k] = a[k].trim();
@@ -454,7 +491,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => { e.preventDefault(); ENVIOS[e.target.dataset.enviar]?.(); });
 document.addEventListener('input', (e) => {
   const el = e.target; if (el.id === 'busca-aluno') { ui.folha.busca = el.value; mudouTurma(); return; }
-  if (el.dataset.marcar) { ui.folha.ids[el.checked ? 'add' : 'delete'](el.dataset.marcar); $('#usar-turma').textContent = textoTurma(); return; }
+  if (el.dataset.marcar) { ui.folha.ids[el.checked ? 'add' : 'delete'](el.dataset.marcar); mudouMarcados(); return; }
   if (el.id === 'busca') { ui.busca = el.value; $('#achados').innerHTML = junta(achados()); return; }
   const c = el.dataset.campo; if (!c) return;
   const naFolha = folha.contains(el), f = naFolha ? ui.folha : ui.form, dados = f.dados, tipo = el.dataset.tipo;
@@ -502,7 +539,7 @@ addEventListener('beforeunload', (e) => { if (ui.sujo) e.preventDefault(); });
 window.copiaPronta = copiaPronta;
 window.voltarCelular = () => {
   const r = rota();
-  if (folha.open) fecharFolha(); else if (r.tela === 'evento') sair('#/calendario'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
+  if (folha.open) fecharFolha(); else if (r.tela === 'evento') sair('#/calendario'); else if (r.tela === 'categoria') sair('#/cadastro/categorias'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
   return true;
 };
 // Outra janela do app gravou, ou o dia virou com o app aberto: mostra o atual.

@@ -6,7 +6,7 @@ export const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
 
-export const vazio = () => ({ versao: 3, servicos: [], alunos: [], cobrancas: [], eventos: [], aulas: [], copiaEm: null });
+export const vazio = () => ({ versao: 3, servicos: [], categorias: [], alunos: [], cobrancas: [], eventos: [], aulas: [], copiaEm: null });
 export const novoId = () => (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 // Datas: sempre texto AAAA-MM-DD e meses AAAA-MM, no horário do aparelho.
@@ -207,7 +207,23 @@ export function apagarEvento(estado, id) { estado.eventos = estado.eventos.filte
 export const inicioDaCobranca = (a) => (a.retomada > a.cobrarDesde ? a.retomada : a.cobrarDesde);
 export function retomar(a, hoje) { const volta = primeiroMes(hoje, a.vencimento); if (a.cobrarDesde < volta) a.retomada = volta; else delete a.retomada; }
 export function escolherMes(a, mes) { if (a.retomada && mes > a.cobrarDesde) a.retomada = mes; else { a.cobrarDesde = mes; delete a.retomada; } }
-export const novoAluno = (hoje) => ({ id: novoId(), nome: '', nascimento: '', responsavel: '', whatsapp: '', planos: [], vencimento: 10, cobrarDesde: primeiroMes(hoje, 10), criadoEm: hoje, ativo: true, obs: '' });
+export const novoAluno = (hoje) => ({ id: novoId(), nome: '', nascimento: '', responsavel: '', whatsapp: '', categoria: '', planos: [], vencimento: 10, cobrarDesde: primeiroMes(hoje, 10), criadoEm: hoje, ativo: true, obs: '' });
+
+// Categorias: cada aluno fica em uma só, no campo "categoria". Sub-7 vem antes de Sub-11.
+export const categorias = (estado) => [...estado.categorias].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+export const categoriaDe = (estado, aluno) => estado.categorias.find((c) => c.id === aluno.categoria);
+export const alunosDaCategoria = (estado, id) => estado.alunos.filter((a) => a.categoria === id).sort(porNome);
+// "ids" são todos os alunos da categoria: quem saiu da lista fica sem categoria, e quem estava em outra troca.
+export function guardarCategoria(estado, c, ids, novos = []) {
+  const i = estado.categorias.findIndex((x) => x.id === c.id), fica = new Set(ids); if (i < 0) estado.categorias.push(c); else estado.categorias[i] = c;
+  estado.alunos.push(...novos.filter((a) => fica.has(a.id)));
+  for (const a of estado.alunos) if (fica.has(a.id)) a.categoria = c.id; else if (a.categoria === c.id) a.categoria = '';
+}
+export function apagarCategoria(estado, id) { estado.categorias = estado.categorias.filter((c) => c.id !== id); for (const a of estado.alunos) if (a.categoria === id) a.categoria = ''; }
+export function conferirCategoria(c, outras = []) {
+  if (!c.nome.trim()) return { nome: 'Escreva o nome da categoria.' };
+  return outras.some((o) => o.id !== c.id && semAcento(o.nome) === semAcento(c.nome)) ? { nome: 'Já existe uma categoria com este nome.' } : {};
+}
 
 // Conferência dos formulários: devolve { campo: mensagem } só com o que falta. ----
 export function conferirServico(s, outros = []) {
@@ -237,6 +253,8 @@ export function conferirAluno(a, hoje, estado = vazio()) {
   if (a.nome.trim().length < 2) e.nome = 'Escreva o nome do aluno.';
   if (a.nascimento && (!ehData(a.nascimento) || a.nascimento > hoje || a.nascimento < '1920-01-01')) e.nascimento = 'Confira a data. Exemplo: 10/05/2019.';
   if (n && n.length < 10) e.whatsapp = 'Falta número. Inclua o DDD.';
+  // Sem categoria, o aluno ficaria de fora do evento quando a categoria inteira fosse marcada.
+  if (a.ativo && estado.categorias.length && !categoriaDe(estado, a)) e.categoria = 'Escolha a categoria.';
   if (a.ativo) a.planos.forEach((plano, i) => { const p = acharPlano(estado, plano); if (!p) return; if (!p.dias.length) e[`planos.${i}.dias`] = 'Escolha pelo menos um dia.'; if (!p.hora) e[`planos.${i}.hora`] = 'Escolha o horário.'; });
   return e;
 }
@@ -292,9 +310,10 @@ export function validarEstado(d) {
   const t = (v) => typeof v === 'string', data = (v) => t(v) && /^\d{4}-\d{2}-\d{2}$/.test(v), mes = (v) => t(v) && /^\d{4}-(0[1-9]|1[0-2])$/.test(v), num = (v) => Number.isInteger(v) && v >= 0;
   const certo = d && ['servicos', 'alunos', 'cobrancas', 'eventos'].every((k) => Array.isArray(d[k]))
     && d.servicos.every((s) => t(s.id) && t(s.nome) && (s.tipo === undefined || s.tipo === 'produto') && Array.isArray(s.subs) && s.subs.every((x) => t(x.id) && t(x.nome) && Array.isArray(x.opcoes) && x.opcoes.every((o) => t(o.id) && num(o.valor) && dias(o.dias) && (o.livre === undefined || o.livre === true) && hora(o.hora))))
-    && d.alunos.every((a) => ['id', 'nome', 'nascimento', 'responsavel', 'whatsapp', 'obs'].every((k) => t(a[k])) && Array.isArray(a.planos) && a.planos.every((p) => p && t(p.servicoId) && t(p.subId) && t(p.opcaoId) && (p.dias === undefined || dias(p.dias)) && hora(p.hora)) && mes(a.cobrarDesde) && (a.retomada === undefined || mes(a.retomada)) && data(a.criadoEm) && num(a.vencimento) && a.vencimento >= 1 && a.vencimento <= 31)
+    && d.alunos.every((a) => ['id', 'nome', 'nascimento', 'responsavel', 'whatsapp', 'obs'].every((k) => t(a[k])) && Array.isArray(a.planos) && a.planos.every((p) => p && t(p.servicoId) && t(p.subId) && t(p.opcaoId) && (p.dias === undefined || dias(p.dias)) && hora(p.hora)) && mes(a.cobrarDesde) && (a.retomada === undefined || mes(a.retomada)) && (a.categoria === undefined || t(a.categoria)) && data(a.criadoEm) && num(a.vencimento) && a.vencimento >= 1 && a.vencimento <= 31)
     && d.cobrancas.every((c) => t(c.id) && t(c.alunoId) && mes(c.mes) && data(c.vencimento) && num(c.valor) && Array.isArray(c.itens) && (c.partes === undefined || (Array.isArray(c.partes) && c.partes.every((p) => t(p?.nome) && num(p.valor)))) && (!c.pagoEm || (data(c.pagoEm) && num(c.valorPago))) && (c.produto === undefined || (t(c.produto?.servicoId) && t(c.produto.subId) && t(c.produto.opcaoId))) && (c.evento === undefined || t(c.evento)))
     && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))))
+    && (d.categorias === undefined || (Array.isArray(d.categorias) && d.categorias.every((c) => c && t(c.id) && t(c.nome))))
     && (d.aulas === undefined || (Array.isArray(d.aulas) && d.aulas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || hora(x.hora)) && x.hora !== undefined && data(x.concluidoEm))));
   if (!certo) throw new Error('A cópia está incompleta ou foi alterada. Nada foi trocado.');
   return { ...vazio(), ...d, versao: 3 };
