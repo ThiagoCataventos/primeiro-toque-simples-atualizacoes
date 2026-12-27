@@ -213,6 +213,9 @@ export const novoAluno = (hoje) => ({ id: novoId(), nome: '', nascimento: '', re
 export const categorias = (estado) => [...estado.categorias].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
 export const categoriaDe = (estado, aluno) => estado.categorias.find((c) => c.id === aluno.categoria);
 export const alunosDaCategoria = (estado, id) => estado.alunos.filter((a) => a.categoria === id).sort(porNome);
+export const ativosDaCategoria = (estado, id) => alunosDaCategoria(estado, id).filter((a) => a.ativo);
+// Quem a categoria ainda acrescenta ao evento, sem repetir quem já está nele.
+export const faltamNoEvento = (estado, evento, id) => ativosDaCategoria(estado, id).map((a) => a.id).filter((x) => !evento.alunos.includes(x));
 // "ids" são todos os alunos da categoria: quem saiu da lista fica sem categoria, e quem estava em outra troca.
 export function guardarCategoria(estado, c, ids, novos = []) {
   const i = estado.categorias.findIndex((x) => x.id === c.id), fica = new Set(ids); if (i < 0) estado.categorias.push(c); else estado.categorias[i] = c;

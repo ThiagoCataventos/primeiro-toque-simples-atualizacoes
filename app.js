@@ -91,7 +91,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.12.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.13.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -264,6 +264,11 @@ async function podeRemover(titulo, opcoes) {
 
 // Formulário do evento -----------------------------------------------------------
 // Com valor e alunos, cada um recebe uma cobrança em Pagamentos. Sem valor, o evento só fica no calendário.
+// Escolher a categoria já põe no evento todos os alunos ativos dela.
+function categoriaNoEvento(e) {
+  const texto = (c) => { const l = D.ativosDaCategoria(estado, c.id), faltam = D.faltamNoEvento(estado, e, c.id).length; return [faltam, !l.length ? 'sem alunos' : !faltam ? 'já está no evento' : faltam < l.length ? `faltam ${faltam} de ${l.length}` : plural(l.length, 'aluno', 'alunos')]; };
+  return h`<div class="campo"><label for="mais-categoria">Adicionar categoria</label><select class="entrada" id="mais-categoria"><option value="">${estado.categorias.length ? 'Escolha na lista' : 'Nenhuma cadastrada'}</option>${D.categorias(estado).map((c) => { const [faltam, t] = texto(c); return h`<option value="${c.id}" ${!faltam && new Pagina('disabled')}>${c.nome} (${t})</option>`; })}</select>${!estado.categorias.length && h`<p class="menor">Para criar, use a aba Categorias do Cadastro.</p>`}</div>`;
+}
 function telaEvento({ id }) {
   if (!abrirForm('evento', id, () => ({ id: D.novoId(), data: ui.dia, titulo: '', hora: '', obs: '' }))) return { titulo: 'Calendário', voltar: '#/calendario', corpo: h`<p>Este evento não existe mais.</p>` };
   const e = ui.form.dados; if (!ui.form.novos) { ui.form.novos = []; e.valor ??= null; e.alunos = D.alunosDoEvento(estado, e); }
@@ -272,7 +277,8 @@ function telaEvento({ id }) {
     <section class="cartao pilha">${campo('titulo', 'O que é', { extra: 'placeholder="Jogo, reunião, feriado" maxlength="80"' })}<div class="dois">${campo('data', 'Dia', { tipo: 'data' })}${campo('hora', 'Horário', { tipo: 'hora' })}</div>${campo('obs', 'Observação', { extra: 'maxlength="200"' })}</section>
     <h2>Alunos e valor (opcional)</h2>
     <section class="cartao pilha">${campo('valor', 'Valor por aluno', { tipo: 'dinheiro' })}
-      <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${pagou.has(a.id) ? ': já pagou' : !a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDoEvento" data-id="${a.id}" aria-label="Tirar ${a.nome} deste evento">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-evento" data-acao="alunosEvento" ${gruposDeAlunos().length > 0 && new Pagina('aria-label="Adicionar alunos ou categoria"')}>${gruposDeAlunos().length ? h`${ico('mais')}Alunos ou categoria` : h`${ico('alunos')}Adicionar alunos`}</button></div>
+      <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${pagou.has(a.id) ? ': já pagou' : !a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDoEvento" data-id="${a.id}" aria-label="Tirar ${a.nome} deste evento">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-evento" data-acao="alunosEvento">${ico('alunos')}Adicionar alunos</button></div>
+      ${categoriaNoEvento(e)}
       <p class="menor">Cada aluno recebe uma cobrança em Pagamentos, que vence no dia do evento. Sem valor, ninguém é cobrado.${pagou.size > 0 && ' O que já foi pago não muda.'}</p></section>
     ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarEvento">Excluir evento</button>`}
     <div class="salvar"><button class="botao">${ico('certo')}Salvar evento</button></div></form>` };
@@ -347,7 +353,7 @@ function folhaCobranca(id) {
 }
 // Folha para marcar alunos, no serviço, no produto e no evento. Também cadastra aluno novo, só com o nome.
 // "onde" conta a situação do aluno na lista, e "usar" recebe os escolhidos. "grupos" mostra as categorias, para marcar todos de uma vez.
-const gruposDeAlunos = () => D.categorias(estado).map((c) => ({ ...c, ids: D.alunosDaCategoria(estado, c.id).filter((a) => a.ativo).map((a) => a.id) })).filter((g) => g.ids.length);
+const gruposDeAlunos = () => D.categorias(estado).map((c) => ({ ...c, ids: D.ativosDaCategoria(estado, c.id).map((a) => a.id) })).filter((g) => g.ids.length);
 const botoesGrupo = () => gruposDeAlunos().map((g) => { const todos = g.ids.every((id) => ui.folha.ids.has(id)); return h`<button type="button" class="grupo" id="g-${g.id}" data-acao="marcarCategoria" data-id="${g.id}" aria-pressed="${String(todos)}">${ico(todos ? 'certo' : 'mais')}${g.nome} (${g.ids.length})</button>`; });
 function folhaAlunos({ marcados, texto, aviso, onde, usar, soNome = false, grupos = false }) {
   ui.folha = { ids: new Set(marcados), novos: [], busca: '', onde, usar, soNome };
@@ -511,6 +517,9 @@ document.addEventListener('change', (e) => {
   if (el.id === 'mais-servico') {
     const x = todasOpcoes().find((y) => y.opcao.id === el.value); if (!x) return;
     if (D.ehProduto(x.servico)) ui.form.novas.push(x.plano); else { const antes = ui.form.dados.planos.find((p) => p.subId === x.sub.id); const era = antes && D.acharPlano(estado, antes); if (x.opcao.livre && era) x.plano.dias = [...era.dias]; if (!x.opcao.hora && era?.hora) x.plano.hora = era.hora; if (D.porPlano(ui.form.dados, x.plano)) recado(`Os dias e o horário de ${x.sub.nome} foram trocados.`); } ui.erros = {}; acertarMes(); mexeu(); desenhar();
+  } else if (el.id === 'mais-categoria') {
+    const e = ui.form.dados, c = estado.categorias.find((x) => x.id === el.value), ids = c ? D.faltamNoEvento(estado, e, c.id) : []; if (!ids.length) return;
+    e.alunos = [...e.alunos, ...ids]; recado(`${c.nome}: ${plural(ids.length, 'aluno adicionado', 'alunos adicionados')}.`); mexeu(); desenhar();
   } else if (el.id === 'arquivo' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; restaurar(arquivo); }
   else if (el.dataset.tipo === 'dinheiro') el.value = D.valorCampo(D.lerValor(el.value)); else if (el.dataset.tipo === 'digitada') el.value = D.mascaraData(el.value); else if (el.dataset.tipo === 'telefone') { el.value = D.telefone(el.value); ui.form.dados.whatsapp = el.value; }
 });
