@@ -55,15 +55,15 @@ const rota = () => { const [tela = '', id = ''] = location.hash.replace(/^#\/?/,
 const ir = (hash) => { location.hash = hash; };
 const sair = (reserva) => (ui.passos > 0 ? history.back() : location.replace(reserva));
 
-const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, categoria: telaCategoria, evento: telaEvento, copia: telaCopia };
+const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, categoria: telaCategoria, evento: telaEvento, despesa: telaDespesa, copia: telaCopia };
 function desenhar({ foco } = {}) {
   const r = rota(), fazer = TELAS[r.tela] ?? telaCalendario, manter = document.activeElement?.id, altura = scrollY, mudou = ui.tela !== r.hash;
   const { titulo, corpo, voltar, abas, acao } = fazer(r);
   $('#topo').innerHTML = junta(h`<div class="faixa">${voltar ? h`<button class="redondo" data-acao="voltar" data-para="${voltar}" aria-label="Voltar">${ico('voltar')}</button>` : h`<img src="icones/escudo.png" alt="">`}<h1>${titulo}</h1>${acao}</div>${abas}`);
   $('#tela').innerHTML = junta(corpo);
-  document.body.classList.toggle('formulario', ['aluno', 'servico', 'categoria', 'evento'].includes(r.tela));
+  document.body.classList.toggle('formulario', ['aluno', 'servico', 'categoria', 'evento', 'despesa'].includes(r.tela));
   const aba = voltar ? voltar.split('/')[1] : (TELAS[r.tela] ? r.tela : 'calendario');
-  $('#menu').innerHTML = junta([['calendario', 'Calendário', '#/calendario'], ['pagamentos', 'Pagamentos', '#/pagamentos'], ['cadastro', 'Cadastro', '#/cadastro/alunos']].map(([n, t, para]) => h`<a href="${para}" ${aba === n ? new Pagina('aria-current="page"') : ''}><span>${ico(n)}</span>${t}</a>`));
+  $('#menu').innerHTML = junta([['calendario', 'Calendário', '#/calendario'], ['pagamentos', 'Financeiro', '#/pagamentos'], ['cadastro', 'Cadastro', '#/cadastro/alunos']].map(([n, t, para]) => h`<a href="${para}" ${aba === n ? new Pagina('aria-current="page"') : ''}><span>${ico(n)}</span>${t}</a>`));
   document.title = `${titulo} · Primeiro Toque`; ui.tela = r.hash;
   if (foco) { const el = document.getElementById(foco); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' }); } else if (!mudou && manter) document.getElementById(manter)?.focus({ preventScroll: true });
   if (mudou) scrollTo(0, 0); else if (!foco) scrollTo(0, altura);
@@ -91,7 +91,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.14.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.15.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -163,7 +163,7 @@ function telaCalendario() {
     <a class="botao claro" href="#/evento/novo">${ico('mais')}Adicionar evento neste dia</a>` };
 }
 
-// Pagamentos -------------------------------------------------------------------
+// Financeiro: abas Pagamentos e Resumo --------------------------------------------
 const SITUACAO = { paga: 'Pago', atrasada: 'Atrasado', aberta: 'A vencer', dispensada: 'Não cobrar' };
 const FILTROS = { todas: ['Todos', () => true], abertas: ['Em aberto', (s) => s === 'aberta' || s === 'atrasada'], pagas: ['Pagos', (s) => s === 'paga'] };
 const alunoDe = (c) => estado.alunos.find((a) => a.id === c.alunoId);
@@ -175,14 +175,38 @@ function linhaCobranca(c) {
 }
 // O total no alto do quadro é tudo o que o aluno deve, mesmo com o filtro mostrando só uma parte.
 const quadroAluno = (c) => h`<ul class="lista conta" aria-label="${c.aluno.nome}"><li class="linha topo"><h2 class="meio">${c.aluno.nome}</h2>${c.deve > 0 ? h`<p class="fim"><span class="menor">Deve</span><strong class="num">${D.dinheiro(c.deve)}</strong></p>` : h`<p class="menor">Não deve nada</p>`}</li>${c.mostra.map(linhaCobranca)}${c.depois > 0 && h`<li class="menor depois">Mais ${D.dinheiro(c.depois)} de produto ou evento nos próximos meses.</li>`}</ul>`;
-function telaPagamentos() {
+function telaPagamentos({ id }) {
+  const aba = (para, texto, aqui) => h`<a href="${para}" data-acao="aba" ${aqui && new Pagina('aria-current="page"')}>${texto}</a>`, resumo = id === 'resumo';
+  return { titulo: 'Financeiro', abas: h`<nav class="abas" aria-label="Financeiro">${aba('#/pagamentos', 'Pagamentos', !resumo)}${aba('#/pagamentos/resumo', 'Resumo', resumo)}</nav>`, corpo: h`${trocaMes(ui.mesPag, 'mesPag')}${resumo ? abaResumo() : abaPagamentos()}` };
+}
+function abaPagamentos() {
   const contas = D.contasDoMes(estado, ui.mesPag, hoje), r = D.resumo(contas.flatMap((c) => c.cobrancas), hoje), total = r.recebido + r.aberto + r.atrasado, antes = D.atrasadasAntes(estado, ui.mesPag, hoje).reduce((t, c) => t + c.valor, 0);
   const quais = (f) => contas.map((c) => ({ ...c, mostra: c.cobrancas.filter((x) => FILTROS[f][1](D.situacao(x, hoje))) })).filter((c) => c.mostra.length), mostra = quais(ui.filtro);
-  return { titulo: 'Pagamentos', corpo: h`${trocaMes(ui.mesPag, 'mesPag')}
-    ${contas.length > 0 ? h`<section class="placar"><div><p>Recebido</p><p class="grande num">${D.dinheiro(r.recebido)}</p></div><div class="barra"><i style="width:${total ? Math.round((r.recebido / total) * 100) : 0}%"></i></div><dl><div><dt>A vencer</dt><dd class="num">${D.dinheiro(r.aberto)}</dd></div><div><dt>Atrasado</dt><dd class="num">${D.dinheiro(r.atrasado)}</dd></div></dl>${antes > 0 && h`<p>O atrasado inclui ${D.dinheiro(antes)} de meses anteriores.</p>`}</section>
+  return h`${contas.length > 0 ? h`<section class="placar"><div><p>Recebido</p><p class="grande num">${D.dinheiro(r.recebido)}</p></div><div class="barra"><i style="width:${total ? Math.round((r.recebido / total) * 100) : 0}%"></i></div><dl><div><dt>A vencer</dt><dd class="num">${D.dinheiro(r.aberto)}</dd></div><div><dt>Atrasado</dt><dd class="num">${D.dinheiro(r.atrasado)}</dd></div></dl>${antes > 0 && h`<p>O atrasado inclui ${D.dinheiro(antes)} de meses anteriores.</p>`}</section>
     <div class="filtros" role="group" aria-label="Mostrar alunos">${Object.entries(FILTROS).map(([k, [t]]) => h`<button id="f-${k}" data-acao="filtro" data-filtro="${k}" aria-pressed="${String(ui.filtro === k)}">${t} (${quais(k).length})</button>`)}</div>
     ${mostra.length ? mostra.map(quadroAluno) : h`<p class="menor" style="text-align:center">${ui.filtro === 'pagas' ? 'Ninguém pagou ainda neste mês.' : 'Ninguém está devendo neste mês.'}</p>`}`
-    : estado.alunos.some((a) => a.planos.length) ? h`<p class="menor" style="text-align:center;padding:24px 0">Nenhuma mensalidade neste mês.</p>` : vazio('pagamentos', 'Nenhuma mensalidade', 'Quando você cadastrar um aluno e escolher o serviço dele, a mensalidade aparece aqui sozinha todo mês.', estado.servicos.length ? ['Cadastrar aluno', '#/aluno/novo'] : ['Cadastrar serviço', '#/servico/novo'])}` };
+    : estado.alunos.some((a) => a.planos.length) ? h`<p class="menor" style="text-align:center;padding:24px 0">Nenhuma mensalidade neste mês.</p>` : vazio('pagamentos', 'Nenhuma mensalidade', 'Quando você cadastrar um aluno e escolher o serviço dele, a mensalidade aparece aqui sozinha todo mês.', estado.servicos.length ? ['Cadastrar aluno', '#/aluno/novo'] : ['Cadastrar serviço', '#/servico/novo'])}`;
+}
+// O mês separado por serviço: o que entrou, o que falta entrar e as despesas. O saldo é só o que já entrou menos as despesas.
+const saldo = (v) => h`<strong class="num ${v < 0 && 'negativo'}">${D.dinheiro(v)}</strong>`;
+const quadroServico = (g) => h`<ul class="lista conta" aria-label="${g.nome}"><li class="linha topo"><h2 class="meio">${g.nome}${g.produto && h`<span class="menor">Produto</span>`}</h2><p class="fim"><span class="menor">Saldo</span>${saldo(g.saldo)}</p></li>
+    ${[['Recebido', g.recebido], g.aReceber > 0 && ['A receber', g.aReceber], ['Despesas', g.gasto]].filter(Boolean).map(([nome, v]) => h`<li class="soma"><span>${nome}</span><strong class="num">${D.dinheiro(v)}</strong></li>`)}
+    ${g.despesas.map((d) => h`<li class="gasto"><a class="linha" href="#/despesa/${d.id}"><span class="meio">${d.descricao}<span class="menor">${D.dataBr(d.data)}</span></span><span class="num">${D.dinheiro(d.valor)}</span>${ico('avancar')}</a></li>`)}</ul>`;
+function abaResumo() {
+  const r = D.resumoPorServico(estado, ui.mesPag, hoje), nova = h`<a class="botao" href="#/despesa/novo">${ico('mais')}Adicionar despesa</a>`;
+  if (!r.grupos.length) return h`<section class="cartao vazio">${ico('pagamentos')}<h2>Nada neste mês ainda</h2><p>O que você receber aparece aqui sozinho, separado por serviço. As despesas são anotadas por você.</p></section>${nova}`;
+  return h`<section class="placar"><div><p>Saldo do mês</p><p class="grande num">${D.dinheiro(r.saldo)}</p></div><dl class="contas"><div><dt>Recebido</dt><dd class="num">${D.dinheiro(r.recebido)}</dd></div><div><dt>Despesas</dt><dd class="num">${D.dinheiro(r.gasto)}</dd></div><div><dt>A receber</dt><dd class="num">${D.dinheiro(r.aReceber)}</dd></div></dl><p>O saldo é o recebido menos as despesas.</p></section>
+    ${nova}${r.grupos.map(quadroServico)}`;
+}
+// Formulário da despesa: cada uma é de um serviço, de um produto, dos eventos ou da escolinha toda.
+function telaDespesa({ id }) {
+  if (!abrirForm('despesa', id, () => ({ id: D.novoId(), descricao: '', valor: null, data: ui.mesPag === D.mesDe(hoje) ? hoje : `${ui.mesPag}-01`, onde: '' }))) return { titulo: 'Financeiro', voltar: '#/pagamentos/resumo', corpo: h`<p>Esta despesa não existe mais.</p>` };
+  const d = ui.form.dados, opcoes = D.ondeGastar(estado); if (d.onde && !opcoes.some(([v]) => v === d.onde)) opcoes.push([d.onde, `${d.nome} (excluído)`]);
+  return { titulo: ui.form.novo ? 'Nova despesa' : 'Editar despesa', voltar: '#/pagamentos/resumo', corpo: h`<form class="pilha" id="form" data-enviar="salvarDespesa" novalidate>
+    <section class="cartao pilha">${campo('descricao', 'O que é', { extra: 'placeholder="Aluguel da quadra, bolas, professor" maxlength="80"' })}<div class="dois">${campo('valor', 'Valor', { tipo: 'dinheiro' })}${campo('data', 'Dia', { tipo: 'data' })}</div>
+      ${lista('onde', 'De qual serviço', [...(d.onde ? [] : [['', 'Escolha na lista']]), ...opcoes], d.onde)}<p class="menor">Use <strong>Geral da escolinha</strong> para o que serve a todos os serviços.</p></section>
+    ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarDespesa">Excluir despesa</button>`}
+    <div class="salvar"><button class="botao">${ico('certo')}Salvar despesa</button></div></form>` };
 }
 
 // Cadastro: abas Alunos, Serviços e Categorias ----------------------------------------------
@@ -453,6 +477,7 @@ const ACOES = {
     const e = ui.form.dados, c = D.cobrancasDoEvento(estado, e.id), abertas = c.filter((x) => !x.pagoEm && !x.dispensada).length;
     if (await perguntar('Excluir o evento?', `Ele sai do calendário${abertas ? `, e ${abertas === 1 ? 'a cobrança em aberto é apagada' : `as ${abertas} cobranças em aberto são apagadas`}` : ''}.${c.some((x) => x.pagoEm) ? ' Os pagamentos já recebidos continuam.' : ''}`, 'Excluir') && mudar((x) => D.apagarEvento(x, e.id))) terminou('Evento excluído.', '#/calendario');
   },
+  apagarDespesa: async () => { const d = ui.form.dados; if (await perguntar('Excluir a despesa?', `${estado.despesas.find((x) => x.id === d.id).descricao} sai do resumo do mês.`, 'Excluir') && mudar((e) => D.apagarDespesa(e, d.id))) terminou('Despesa excluída.', '#/pagamentos/resumo'); },
   abrirCobranca: (b) => { ui.folha = null; folhaCobranca(b.id); },
   dispensar: (b) => { if (mudar((e) => D.mudarCobranca(e, b.id, { dispensada: true }, hoje))) { fecharFolha(); recado('Não será cobrado.'); desenhar(); } },
   desfazer: (b) => { if (mudar((e) => { const c = D.mudarCobranca(e, b.id, { pagoEm: null, valorPago: null, forma: null, dispensada: false }, hoje); if (c.mes > D.mesDe(hoje) && !D.avulsa(c)) e.cobrancas = e.cobrancas.filter((x) => x !== c); })) { fecharFolha(); recado('Voltou a ficar em aberto.'); desenhar(); } },
@@ -473,7 +498,7 @@ const ACOES = {
     const s = ui.form.dados, usam = D.alunosDe(estado, { servicoId: s.id }).sort(D.porNome), produto = D.ehProduto(s), devem = nomesDe(produto ? Object.values(D.turmasDoServico(estado, s.id)).flat() : []);
     if (devem.length) return informar('Há cobranças em aberto', `Receba antes, ou tire da lista e salve: ${devem.map((a) => a.nome).join(', ')}.`);
     if (usam.length) return informar('Este serviço tem alunos', `Troque antes o serviço de: ${usam.map((a) => a.nome).join(', ')}.`);
-    if (await perguntar(`Excluir o ${produto ? 'produto' : 'serviço'}?`, `${s.nome} sai da lista, com os sub nomes e valores.${produto ? ' Os pagamentos já recebidos continuam.' : ''}`, 'Excluir') && mudar((e) => { e.servicos = e.servicos.filter((x) => x.id !== s.id); })) terminou(produto ? 'Produto excluído.' : 'Serviço excluído.', '#/cadastro/servicos');
+    if (await perguntar(`Excluir o ${produto ? 'produto' : 'serviço'}?`, `${s.nome} sai da lista, com os sub nomes e valores.${produto ? ' Os pagamentos já recebidos continuam.' : ''}${estado.despesas.some((d) => d.onde === s.id) ? ' As despesas já anotadas continuam no resumo.' : ''}`, 'Excluir') && mudar((e) => { e.servicos = e.servicos.filter((x) => x.id !== s.id); })) terminou(produto ? 'Produto excluído.' : 'Serviço excluído.', '#/cadastro/servicos');
   },
   apagarAluno: async () => {
     const a = ui.form.dados, pagos = estado.cobrancas.filter((c) => c.alunoId === a.id && c.pagoEm).length;
@@ -517,6 +542,10 @@ const ENVIOS = {
     if (Object.keys(erros).length) return mostrarErros(erros);
     const falta = e.valor > 0 && !e.alunos.length; if (!e.valor) delete e.valor; if (!e.alunos.length) delete e.alunos;
     if (mudar((x) => D.guardarEvento(x, e, novos))) { ui.dia = e.data; ui.mes = D.mesDe(e.data); terminou(falta ? 'Evento salvo. Falta escolher os alunos.' : 'Evento salvo.', '#/calendario'); }
+  },
+  salvarDespesa: () => {
+    const d = ui.form.dados, erros = D.conferirDespesa(d); if (Object.keys(erros).length) return mostrarErros(erros);
+    if (mudar((e) => D.guardarDespesa(e, d))) { ui.mesPag = D.mesDe(d.data); terminou('Despesa salva.', '#/pagamentos/resumo'); }
   },
   receber: () => {
     const f = ui.folha, d = f.dados; f.erros = {}; if (!d.valorPago) f.erros.valorPago = 'Informe o valor.'; if (!d.pagoEm) f.erros.pagoEm = 'Escolha o dia.'; else if (d.pagoEm > hoje) f.erros.pagoEm = 'Este dia ainda não chegou.';
@@ -585,7 +614,7 @@ addEventListener('beforeunload', (e) => { if (ui.sujo) e.preventDefault(); });
 window.copiaPronta = copiaPronta;
 window.voltarCelular = () => {
   const r = rota();
-  if (folha.open) fecharFolha(); else if (r.tela === 'evento') sair('#/calendario'); else if (r.tela === 'categoria') sair('#/cadastro/categorias'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
+  if (folha.open) fecharFolha(); else if (r.tela === 'evento') sair('#/calendario'); else if (r.tela === 'categoria') sair('#/cadastro/categorias'); else if (r.tela === 'despesa') sair('#/pagamentos/resumo'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
   return true;
 };
 // Outra janela do app gravou, ou o dia virou com o app aberto: mostra o atual.

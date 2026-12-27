@@ -6,7 +6,7 @@ export const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
 
-export const vazio = () => ({ versao: 3, servicos: [], categorias: [], alunos: [], cobrancas: [], eventos: [], aulas: [], presencas: [], copiaEm: null });
+export const vazio = () => ({ versao: 3, servicos: [], categorias: [], alunos: [], cobrancas: [], eventos: [], aulas: [], presencas: [], despesas: [], copiaEm: null });
 export const novoId = () => (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 // Datas: sempre texto AAAA-MM-DD e meses AAAA-MM, no horário do aparelho.
@@ -130,7 +130,7 @@ export const eventosDoDia = (estado, data) => estado.eventos.filter((e) => e.dat
 export function diaPronto(treinos, eventos) { const l = [...treinos.filter((t) => t.alunos.length || t.feita).map((t) => t.feita), ...eventos.map((e) => e.concluidoEm)]; return l.length > 0 && l.every(Boolean); }
 
 // Mensalidades ----------------------------------------------------------------
-const montar = (estado, aluno, mes) => ({ alunoId: aluno.id, mes, valor: valorDoAluno(estado, aluno), vencimento: vencimentoNoMes(mes, aluno.vencimento), itens: planosDoAluno(estado, aluno).map(textoPlano), partes: planosDoAluno(estado, aluno).map((p) => ({ nome: `${p.servico.nome} · ${p.sub.nome}`, valor: p.opcao.valor })) });
+const montar = (estado, aluno, mes) => ({ alunoId: aluno.id, mes, valor: valorDoAluno(estado, aluno), vencimento: vencimentoNoMes(mes, aluno.vencimento), itens: planosDoAluno(estado, aluno).map(textoPlano), partes: planosDoAluno(estado, aluno).map((p) => ({ servicoId: p.servico.id, nome: `${p.servico.nome} · ${p.sub.nome}`, valor: p.opcao.valor })) });
 const resolvida = (c) => !!c.pagoEm || !!c.dispensada;
 // Cobrança única, fora da mensalidade: a de um produto ou a de um evento.
 export const avulsa = (c) => !!(c.produto || c.evento);
@@ -150,6 +150,9 @@ export function atualizarCobrancas(estado, hoje) {
   // O preço corrigido no cadastro vale para o produto ainda em aberto, menos o de meses passados.
   for (const c of estado.cobrancas) if (c.produto && !resolvida(c) && c.mes >= atual) { const p = acharPlano(estado, c.produto); if (p) Object.assign(c, { valor: p.opcao.valor, itens: [nomeProduto(p.servico, p.sub)] }); }
   for (const c of estado.cobrancas) if (!avulsa(c) && !resolvida(c) && c.mes === atual && alunos.get(c.alunoId).ativo) Object.assign(c, montar(estado, alunos.get(c.alunoId), c.mes));
+  // O resumo separa por serviço: liga ao serviço as cobranças de versões antigas, que só tinham o nome, e mantém em dia o nome guardado na despesa.
+  for (const c of estado.cobrancas) for (const p of c.partes ?? []) if (!p.servicoId) { const s = servicoPeloNome(estado, p.nome); if (s) p.servicoId = s.id; }
+  for (const d of estado.despesas) { const s = estado.servicos.find((x) => x.id === d.onde); if (s) d.nome = s.nome; }
   const tem = new Set(estado.cobrancas.filter((c) => !avulsa(c)).map((c) => `${c.alunoId}|${c.mes}`));
   for (const a of estado.alunos) if (cobra(estado, a)) for (let m = inicioDaCobranca(a); m <= atual; m = somarMes(m, 1)) if (!tem.has(`${a.id}|${m}`)) estado.cobrancas.push({ id: novoId(), ...montar(estado, a, m), pagoEm: null });
   return estado;
@@ -190,6 +193,39 @@ export function mudarCobranca(estado, id, mudanca, hoje) {
   if (c.previsao) { delete c.previsao; c.id = novoId(); estado.cobrancas.push(c); }
   return Object.assign(c, mudanca);
 }
+// Resumo do mês por serviço ----------------------------------------------------
+// Entra o que é daquele mês (o mesmo "Recebido" da tela Pagamentos) e sai cada despesa pelo dia dela.
+// A despesa é de um serviço, de um produto, dos eventos ou da escolinha toda (campo "onde").
+export const EVENTOS = 'eventos', GERAL = 'geral';
+const servicoPeloNome = (estado, nome) => { const l = estado.servicos.filter((s) => !ehProduto(s)); return l.find((s) => s.subs.some((x) => nome === `${s.nome} · ${x.nome}`)) ?? l.find((s) => nome.startsWith(`${s.nome} · `)); };
+export function ondeGastar(estado) {
+  const nome = (s) => [s.id, ehProduto(s) ? `${s.nome} (produto)` : s.nome], l = estado.servicos;
+  return [...l.filter((s) => !ehProduto(s)).map(nome), ...l.filter(ehProduto).map(nome), [EVENTOS, 'Eventos'], [GERAL, 'Geral da escolinha']];
+}
+// Divide o valor na proporção dos pesos, sem perder nem criar centavos.
+export function repartir(total, pesos) { const soma = pesos.reduce((a, b) => a + b, 0); let ate = 0, dado = 0; return pesos.map((p, i) => { ate += p; const v = (i === pesos.length - 1 ? total : soma ? Math.round((total * ate) / soma) : 0) - dado; dado += v; return v; }); }
+export function resumoPorServico(estado, mes, hoje) {
+  const grupos = new Map(), ordem = (g) => (g.id === GERAL ? 1e6 : g.id === EVENTOS ? 1e4 : g.lugar < 0 ? 1e5 : g.lugar + (g.produto ? 1e3 : 0));
+  // Serviço excluído continua no resumo, com o nome que tinha.
+  const grupo = (id, nome) => {
+    const s = estado.servicos.find((x) => x.id === id) ?? estado.servicos.find((x) => semAcento(x.nome) === semAcento(nome)), chave = s?.id ?? ([EVENTOS, GERAL].includes(id) ? id : `nome ${semAcento(nome)}`);
+    if (!grupos.has(chave)) grupos.set(chave, { id: chave, nome: s?.nome ?? nome, produto: !!s && ehProduto(s), lugar: estado.servicos.indexOf(s), recebido: 0, aReceber: 0, gasto: 0, despesas: [] });
+    return grupos.get(chave);
+  };
+  for (const c of cobrancasDoMes(estado, mes, hoje)) {
+    const s = situacao(c, hoje); if (s === 'dispensada') continue;
+    const partes = c.evento ? [{ servicoId: EVENTOS, nome: 'Eventos', valor: 1 }] : c.produto ? [{ servicoId: c.produto.servicoId, nome: c.itens[0], valor: 1 }] : c.partes?.length ? c.partes : [{ servicoId: servicoPeloNome(estado, c.itens[0] ?? '')?.id, nome: c.itens[0] ?? 'Outros', valor: 1 }];
+    repartir(s === 'paga' ? c.valorPago : c.valor, partes.map((p) => p.valor)).forEach((v, i) => { grupo(partes[i].servicoId, partes[i].nome.split(' · ')[0])[s === 'paga' ? 'recebido' : 'aReceber'] += v; });
+  }
+  for (const d of estado.despesas) if (mesDe(d.data) === mes) { const g = grupo(d.onde, d.nome); g.gasto += d.valor; g.despesas.push(d); }
+  const l = [...grupos.values()].sort((a, b) => ordem(a) - ordem(b)), soma = (k) => l.reduce((t, g) => t + g[k], 0);
+  for (const g of l) { g.saldo = g.recebido - g.gasto; g.despesas.sort((a, b) => a.data.localeCompare(b.data)); }
+  return { grupos: l, recebido: soma('recebido'), aReceber: soma('aReceber'), gasto: soma('gasto'), saldo: soma('saldo') };
+}
+export function guardarDespesa(estado, d) { const nova = { ...d, descricao: d.descricao.trim(), nome: { [EVENTOS]: 'Eventos', [GERAL]: 'Geral da escolinha' }[d.onde] ?? estado.servicos.find((s) => s.id === d.onde)?.nome ?? d.nome }, i = estado.despesas.findIndex((x) => x.id === d.id); if (i < 0) estado.despesas.push(nova); else estado.despesas[i] = nova; }
+export const apagarDespesa = (estado, id) => { estado.despesas = estado.despesas.filter((d) => d.id !== id); };
+export function conferirDespesa(d) { return { ...(!d.descricao.trim() && { descricao: 'Escreva o que é.' }), ...(!d.valor && { valor: 'Informe o valor.' }), ...(!ehData(d.data) && { data: 'Escolha o dia.' }), ...(!d.onde && { onde: 'Escolha de onde é a despesa.' }) }; }
+
 // Se o vencimento deste mês já passou, a primeira mensalidade fica para o próximo.
 export const primeiroMes = (hoje, dia) => (vencimentoNoMes(mesDe(hoje), dia) < hoje ? somarMes(mesDe(hoje), 1) : mesDe(hoje));
 
@@ -336,9 +372,10 @@ export function validarEstado(d) {
   const certo = d && ['servicos', 'alunos', 'cobrancas', 'eventos'].every((k) => Array.isArray(d[k]))
     && d.servicos.every((s) => t(s.id) && t(s.nome) && (s.tipo === undefined || s.tipo === 'produto') && Array.isArray(s.subs) && s.subs.every((x) => t(x.id) && t(x.nome) && Array.isArray(x.opcoes) && x.opcoes.every((o) => t(o.id) && num(o.valor) && dias(o.dias) && (o.livre === undefined || o.livre === true) && hora(o.hora))))
     && d.alunos.every((a) => ['id', 'nome', 'nascimento', 'responsavel', 'whatsapp', 'obs'].every((k) => t(a[k])) && Array.isArray(a.planos) && a.planos.every((p) => p && t(p.servicoId) && t(p.subId) && t(p.opcaoId) && (p.dias === undefined || dias(p.dias)) && hora(p.hora)) && mes(a.cobrarDesde) && (a.retomada === undefined || mes(a.retomada)) && (a.categoria === undefined || t(a.categoria)) && data(a.criadoEm) && num(a.vencimento) && a.vencimento >= 1 && a.vencimento <= 31)
-    && d.cobrancas.every((c) => t(c.id) && t(c.alunoId) && mes(c.mes) && data(c.vencimento) && num(c.valor) && Array.isArray(c.itens) && (c.partes === undefined || (Array.isArray(c.partes) && c.partes.every((p) => t(p?.nome) && num(p.valor)))) && (!c.pagoEm || (data(c.pagoEm) && num(c.valorPago))) && (c.produto === undefined || (t(c.produto?.servicoId) && t(c.produto.subId) && t(c.produto.opcaoId))) && (c.evento === undefined || t(c.evento)))
+    && d.cobrancas.every((c) => t(c.id) && t(c.alunoId) && mes(c.mes) && data(c.vencimento) && num(c.valor) && Array.isArray(c.itens) && (c.partes === undefined || (Array.isArray(c.partes) && c.partes.every((p) => t(p?.nome) && num(p.valor) && (p.servicoId === undefined || t(p.servicoId))))) && (!c.pagoEm || (data(c.pagoEm) && num(c.valorPago))) && (c.produto === undefined || (t(c.produto?.servicoId) && t(c.produto.subId) && t(c.produto.opcaoId))) && (c.evento === undefined || t(c.evento)))
     && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))) && (e.presenca === undefined || presenca(e.presenca)))
     && (d.presencas === undefined || (Array.isArray(d.presencas) && d.presencas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || (x.hora !== undefined && hora(x.hora))) && presenca(x.alunos))))
+    && (d.despesas === undefined || (Array.isArray(d.despesas) && d.despesas.every((x) => x && t(x.id) && data(x.data) && t(x.descricao) && num(x.valor) && t(x.onde) && t(x.nome))))
     && (d.categorias === undefined || (Array.isArray(d.categorias) && d.categorias.every((c) => c && t(c.id) && t(c.nome))))
     && (d.aulas === undefined || (Array.isArray(d.aulas) && d.aulas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || hora(x.hora)) && x.hora !== undefined && data(x.concluidoEm))));
   if (!certo) throw new Error('A cópia está incompleta ou foi alterada. Nada foi trocado.');
