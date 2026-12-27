@@ -313,15 +313,19 @@ export function conferirCategoria(c, outras = []) {
 }
 
 // Conferência dos formulários: devolve { campo: mensagem } só com o que falta. ----
+// Produtos podem repetir o nome: o que diferencia é o tamanho. "Tamanho M" e "M" contam como o mesmo.
+const chaveTamanho = (nome) => semAcento(nome).trim().replace(/^tamanho\s+/, '');
+export const produtoIgual = (s, outros) => (ehProduto(s) ? outros.find((o) => o.id !== s.id && ehProduto(o) && semAcento(o.nome).trim() === semAcento(s.nome).trim()) : undefined);
 export function conferirServico(s, outros = []) {
-  const e = {}, nomes = new Set(), produto = ehProduto(s);
+  const e = {}, nomes = new Set(), produto = ehProduto(s), igual = produtoIgual(s, outros), chave1 = produto ? chaveTamanho : semAcento, jaTem = new Set(igual?.subs.map((x) => chaveTamanho(x.nome)));
   if (!s.nome.trim()) e.nome = `Escreva o nome do ${produto ? 'produto' : 'serviço'}.`;
-  else if (outros.some((o) => o.id !== s.id && semAcento(o.nome) === semAcento(s.nome))) e.nome = 'Já existe um cadastro com este nome.';
+  else if (!igual && outros.some((o) => o.id !== s.id && semAcento(o.nome) === semAcento(s.nome))) e.nome = `Já existe um ${produto ? 'serviço' : 'cadastro'} com este nome.`;
   s.subs.forEach((sub, i) => {
     // Produto de um tipo só não precisa de sub nome.
-    if (!sub.nome.trim()) { if (!produto || s.subs.length > 1) e[`subs.${i}.nome`] = `Escreva o ${produto ? 'tamanho' : 'sub nome'}.`; }
-    else if (nomes.has(semAcento(sub.nome))) e[`subs.${i}.nome`] = `Este ${produto ? 'tamanho' : 'sub nome'} já está na lista.`;
-    nomes.add(semAcento(sub.nome));
+    if (!sub.nome.trim()) { if (!produto || s.subs.length > 1 || igual) e[`subs.${i}.nome`] = `Escreva o ${produto ? 'tamanho' : 'sub nome'}.`; }
+    else if (nomes.has(chave1(sub.nome))) e[`subs.${i}.nome`] = `Este ${produto ? 'tamanho' : 'sub nome'} já está na lista.`;
+    else if (jaTem.has(chave1(sub.nome))) e[`subs.${i}.nome`] = `${igual.nome} já tem este tamanho. Para mudar a quantidade, toque nele na aba Estoque.`;
+    nomes.add(chave1(sub.nome));
     const usados = new Set();
     sub.opcoes.forEach((o, j) => {
       const chave = `${o.livre ? `livre ${o.valor}` : [...o.dias].sort().join()} ${o.hora || ''}`;
@@ -357,6 +361,13 @@ export function porNaTurma(turmas, sub, opcaoId, ids) {
   turmas[opcaoId] = ids;
 }
 // Grava o serviço e acerta os alunos dele de uma vez. "novos" são alunos cadastrados só com o nome, na própria tela do serviço.
+// Produto salvo com o nome de outro: os tamanhos passam para o que já existia, com as vendas e as despesas.
+function juntarProduto(estado, s) {
+  const outro = produtoIgual(s, estado.servicos); if (!outro) return;
+  outro.subs.push(...s.subs); estado.servicos = estado.servicos.filter((o) => o !== s);
+  for (const c of estado.cobrancas) if (c.produto?.servicoId === s.id) c.produto = { ...c.produto, servicoId: outro.id };
+  for (const d of estado.despesas) if (d.onde === s.id) Object.assign(d, { onde: outro.id, nome: outro.nome });
+}
 export function guardarServico(estado, s, turmas, novos, hoje) {
   const cobrava = new Set(estado.alunos.filter((a) => cobra(estado, a)).map((a) => a.id)), i = estado.servicos.findIndex((x) => x.id === s.id), planos = new Map();
   // Opções que a tela mostrou: só as cobranças delas podem sair ao salvar um produto.
@@ -371,7 +382,7 @@ export function guardarServico(estado, s, turmas, novos, hoje) {
     const quer = (alunoId, opcaoId) => !!planos.get(alunoId)?.some((p) => p.opcaoId === opcaoId), daqui = (c) => c.produto?.servicoId === s.id && !resolvida(c) && vistas.has(c.produto.opcaoId);
     const saem = estado.cobrancas.filter((c) => daqui(c) && !quer(c.alunoId, c.produto.opcaoId)); estado.cobrancas = estado.cobrancas.filter((c) => !saem.includes(c)); devolver(estado, saem);
     for (const a of estado.alunos) for (const p of planos.get(a.id) ?? []) if (!estado.cobrancas.some((c) => daqui(c) && c.alunoId === a.id && c.produto.opcaoId === p.opcaoId)) vender(estado, a, p, hoje);
-    return;
+    juntarProduto(estado, s); return;
   }
   for (const a of estado.alunos) {
     a.planos = [...a.planos.filter((p) => p.servicoId !== s.id), ...(planos.get(a.id) ?? [])];

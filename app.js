@@ -96,7 +96,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.16.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.16.1', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -307,7 +307,7 @@ function telaServico({ id }) {
         <button type="button" class="botao claro" data-acao="maisOpcao" data-i="${i}">${ico('mais')}Outros dias e valor</button>`;
   const soValor = (sub, i) => h`<div class="dois">${campo(`subs.${i}.opcoes.0.valor`, 'Valor', { tipo: 'dinheiro' })}${campo(`subs.${i}.opcoes.0.estoque`, 'Em estoque', { tipo: 'quantidade' })}</div>${alunosDaOpcao(sub.opcoes[0], i, 0)}`;
   return { titulo: `${ui.form.novo ? 'Novo' : 'Editar'} ${coisa}`, voltar: `#/cadastro/${produto ? 'estoque' : 'servicos'}`, corpo: h`<form class="pilha" id="form" data-enviar="salvarServico" novalidate>
-    <section class="cartao">${campo('nome', `Nome do ${coisa}`, { extra: `placeholder="${produto ? 'Uniforme' : 'Futebol'}" maxlength="60"` })}</section>
+    <section class="cartao">${campo('nome', `Nome do ${coisa}`, { extra: `placeholder="${produto ? 'Uniforme' : 'Futebol'}" maxlength="60"` })}${produto && h`<p class="menor" style="margin-top:8px">Pode repetir o nome de um produto que já existe. O que diferencia é o tamanho.</p>`}</section>
     ${produto && h`<p class="menor">Cada aluno recebe uma cobrança só, que vence junto da próxima mensalidade. Quem já pagou sai da lista de alunos.</p><p class="menor">Escreva a quantidade que você tem hoje. Cada aluno adicionado tira uma unidade.</p>`}
     <h2>${produto ? 'Tamanhos' : 'Sub nomes'}</h2>
     ${s.subs.map((sub, i) => h`<section class="cartao sub"><header>${campo(`subs.${i}.nome`, !produto ? 'Sub nome' : s.subs.length === 1 ? 'Tamanho (se tiver)' : 'Tamanho', { extra: `placeholder="${produto ? 'M' : 'Sub-7'}" maxlength="60"` })}${s.subs.length > 1 && h`<button type="button" class="lixeira" data-acao="tirarSub" data-i="${i}" aria-label="Remover ${produto ? 'tamanho' : 'sub nome'} ${sub.nome || i + 1}">${ico('lixeira')}</button>`}</header>
@@ -593,9 +593,9 @@ function baixar(arquivo) { const url = URL.createObjectURL(arquivo), a = Object.
 
 const ENVIOS = {
   salvarServico: () => {
-    const s = ui.form.dados, erros = D.conferirServico(s, estado.servicos); if (Object.keys(erros).length) return mostrarErros(erros);
+    const s = ui.form.dados, igual = D.produtoIgual(s, estado.servicos), erros = D.conferirServico(s, estado.servicos); if (Object.keys(erros).length) return mostrarErros(erros);
     s.nome = s.nome.trim(); for (const x of s.subs) { x.nome = x.nome.trim(); for (const o of x.opcoes) { if (o.livre) o.dias = []; else delete o.livre; if (!o.hora) delete o.hora; o.estoque ?? delete o.estoque; o.dias.sort((a, b) => a - b); } }
-    const { turmas, novos } = ui.form; if (mudar((e) => D.guardarServico(e, s, turmas, novos, hoje))) terminou(D.ehProduto(s) ? 'Produto salvo.' : 'Serviço salvo.', `#/cadastro/${D.ehProduto(s) ? 'estoque' : 'servicos'}`);
+    const { turmas, novos } = ui.form; if (mudar((e) => D.guardarServico(e, s, turmas, novos, hoje))) terminou(igual ? `Produto salvo em ${igual.nome}, com os outros tamanhos.` : D.ehProduto(s) ? 'Produto salvo.' : 'Serviço salvo.', `#/cadastro/${D.ehProduto(s) ? 'estoque' : 'servicos'}`);
   },
   salvarCategoria: () => {
     const { dados, alunos, novos } = ui.form, erros = D.conferirCategoria(dados, estado.categorias); if (Object.keys(erros).length) return mostrarErros(erros);
