@@ -1,4 +1,4 @@
-// Imagens para mandar pelo WhatsApp: o cartão de aniversário e o de cobrança.
+// Imagens para mandar pelo WhatsApp: o cartão de aniversário, o de cobrança e o folder do evento.
 // São desenhadas no próprio aparelho, com 1080 pontos de largura. Nada é enviado daqui.
 const L = 1080, M = 72, VERDE = '#2e5924', ESCURO = '#1d3b17', CORAL = '#fd744c', TINTA = '#1a2317', CINZA = '#59644f';
 const TITULO = "'Barlow Condensed', Barlow, sans-serif", TEXTO = 'Barlow, system-ui, sans-serif', fonte = (peso, tamanho, familia = TEXTO) => `${peso} ${tamanho}px ${familia}`;
@@ -27,9 +27,10 @@ function bloco(texto, { peso = 500, tamanho = 40, familia = TEXTO, cor = TINTA, 
   const letra = fonte(peso, tamanho, familia), l = linhas(texto, letra, largura), passo = Math.round(tamanho * entre);
   return { altura: l.length * passo, pintar(c, y) { c.font = letra; c.fillStyle = cor; c.textAlign = centro ? 'center' : 'left'; c.textBaseline = 'middle'; l.forEach((t, i) => c.fillText(t, centro ? x + largura / 2 : x, y + passo * (i + .5))); } };
 }
-async function montar(fundo, blocos) {
+// "enfeite" pinta por cima do fundo, antes dos blocos.
+async function montar(fundo, blocos, enfeite) {
   const papel = document.createElement('canvas'); papel.width = L; papel.height = Math.ceil(blocos.reduce((t, b) => t + b.altura, 0));
-  const c = papel.getContext('2d'); c.fillStyle = fundo; c.fillRect(0, 0, L, papel.height); let y = 0; for (const b of blocos) { b.pintar(c, y); y += b.altura; }
+  const c = papel.getContext('2d'); c.fillStyle = fundo; c.fillRect(0, 0, L, papel.height); enfeite?.(c, papel.height); let y = 0; for (const b of blocos) { b.pintar(c, y); y += b.altura; }
   // O toBlob espera até 1 segundo por uma folga do navegador antes de começar; assim a imagem sai na hora.
   const dados = papel.toDataURL('image/jpeg', .9); if (!dados.startsWith('data:image/jpeg')) throw new Error('imagem não ficou pronta');
   return new Blob([Uint8Array.from(atob(dados.split(',')[1]), (l) => l.charCodeAt(0))], { type: 'image/jpeg' });
@@ -65,12 +66,49 @@ export async function cartaoCobranca({ mes, aluno, itens, total, texto }) {
   return montar('#fff', [cabeca, espaco(56), bloco(aluno, { peso: 700, tamanho: 72, familia: TITULO, entre: 1.1 }), espaco(12), ...itens.map(linha), espaco(36), soma, espaco(40), ...(texto ? [bloco(texto, { tamanho: 42 }), espaco(56)] : [espaco(16)])]);
 }
 
+// Folder do evento -----------------------------------------------------------------
+const TRACOS = {
+  hora: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2', local: 'M12 21.500s7-6.400 7-11.800a7 7 0 0 0-14 0c0 5.400 7 11.800 7 11.800zM12 12.200a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  valor: 'M4.500 6h15A2.500 2.500 0 0 1 22 8.500v8a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 16.500v-8A2.500 2.500 0 0 1 4.500 6zM12 9.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+};
+// Campo visto de cima, bem fraco: faixas do gramado e linhas brancas.
+function gramado(c, altura) {
+  c.save(); c.fillStyle = 'rgba(255,255,255,.035)'; for (let y = 0; y < altura; y += 270) c.fillRect(0, y, L, 135);
+  c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 6; const b = 34, meio = altura / 2; c.strokeRect(b, b, L - 2 * b, altura - 2 * b); c.beginPath(); c.moveTo(b, meio); c.lineTo(L - b, meio); c.stroke(); c.beginPath(); c.arc(L / 2, meio, 230, 0, 7); c.stroke();
+  for (const [y, s] of [[b, 1], [altura - b, -1]]) { c.strokeRect(L / 2 - 290, y, 580, 190 * s); c.strokeRect(L / 2 - 140, y, 280, 75 * s); } c.restore();
+}
+// O título diminui até caber em três linhas.
+function tituloGrande(texto) {
+  const largura = L - 2 * M; for (const tamanho of [150, 128, 108, 92, 76]) if (tamanho === 76 || linhas(texto, fonte(700, tamanho, TITULO), largura).length <= (tamanho > 120 ? 2 : 3)) return bloco(texto, { peso: 700, tamanho, familia: TITULO, cor: '#fff', centro: true, entre: 1.04 });
+}
+function faixaDoDia(texto) {
+  const letra = fonte(700, 66, TITULO); regua.font = letra; const w = Math.min(L - 2 * M, regua.measureText(texto).width + 170), x = (L - w) / 2, a = 112, bico = 34;
+  return { altura: a, pintar(c, y) { c.fillStyle = CORAL; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w - bico, y + a / 2); c.lineTo(x + w, y + a); c.lineTo(x, y + a); c.lineTo(x + bico, y + a / 2); c.closePath(); c.fill(); c.font = letra; c.fillStyle = TINTA; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texto, L / 2, y + a / 2 + 4); } };
+}
+// Quadro branco com horário, local e valor. Só entra o que foi preenchido.
+function quadroDados(dados) {
+  const x = M + 150, largura = L - x - M - 30, l = dados.map(([tipo, nome, texto]) => ({ tipo, a: bloco(nome, { tamanho: 34, cor: CINZA, x, largura, entre: 1.2 }), b: bloco(texto, { peso: 700, tamanho: 52, cor: ESCURO, x, largura, entre: 1.18 }) })), alto = ({ a, b }) => a.altura + b.altura + 52, altura = l.reduce((t, i) => t + alto(i), 24);
+  return { altura, pintar(c, y) {
+    c.fillStyle = '#fff'; c.beginPath(); (c.roundRect ?? c.rect).call(c, M, y, L - 2 * M, altura, 32); c.fill(); let z = y + 12;
+    l.forEach((i, n) => { if (n) { c.fillStyle = '#d9e0d3'; c.fillRect(M + 36, z - 1, L - 2 * M - 72, 2); } c.save(); c.translate(M + 42, z + alto(i) / 2 - 38); c.scale(3.2, 3.2); c.strokeStyle = VERDE; c.lineWidth = 1.9; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(TRACOS[i.tipo])); c.restore(); i.a.pintar(c, z + 26); i.b.pintar(c, z + 26 + i.a.altura); z += alto(i); });
+  } };
+}
+const emblema = (escudo, t) => ({ altura: t, pintar: (c, y) => c.drawImage(escudo, (L - t) / 2, y, t, t) });
+// Com imagem, ela aparece inteira no alto e o escudo vai para o pé. Sem imagem, o escudo abre o folder.
+export async function folderEvento({ imagem, titulo, dia, hora, local, valor, texto }) {
+  const [escudo, foto] = await Promise.all([abrirImagem('icones/escudo.png'), imagem ? abrirImagem(imagem) : null, letras()]), dados = [['hora', 'Horário', hora], ['local', 'Local', local], ['valor', 'Valor', valor]].filter((x) => x[2]);
+  let topo = []; if (foto) { const escala = Math.min(L / foto.naturalWidth, 1080 / foto.naturalHeight), w = foto.naturalWidth * escala, a = Math.round(foto.naturalHeight * escala); topo = [{ altura: a, pintar: (c, y) => c.drawImage(foto, (L - w) / 2, y, w, a) }, { altura: 14, pintar(c, y) { c.fillStyle = CORAL; c.fillRect(0, y, L, 14); } }]; }
+  const corpo = [...(foto ? [] : [emblema(escudo, 340), espaco(36)]), tituloGrande(titulo), espaco(34), faixaDoDia(dia), ...(dados.length ? [espaco(44), quadroDados(dados)] : []), ...(texto ? [espaco(44), bloco(texto, { peso: 600, tamanho: 46, cor: '#fff', centro: true })] : []), ...(foto ? [espaco(40), emblema(escudo, 170)] : [])];
+  // Nunca fica mais baixo que 1350 (o tamanho de um cartaz): a sobra vira margem em cima e embaixo.
+  const altura = [...topo, ...corpo].reduce((t, b) => t + b.altura, 0), margem = Math.max(72, (1350 - altura) / 2); return montar(VERDE, [...topo, espaco(foto ? 60 : margem), ...corpo, espaco(foto ? Math.max(60, 1350 - altura - 60) : margem)], gramado);
+}
+
 // Diminui a foto escolhida antes de guardar, para o app e a cópia de segurança continuarem leves.
-export async function reduzirFoto(arquivo) {
+export async function reduzirFoto(arquivo, limite = 600_000) {
   const endereco = URL.createObjectURL(arquivo);
   try {
     const i = await abrirImagem(endereco), escala = Math.min(1, L / i.naturalWidth, 1350 / i.naturalHeight), papel = document.createElement('canvas'); papel.width = Math.max(1, Math.round(i.naturalWidth * escala)); papel.height = Math.max(1, Math.round(i.naturalHeight * escala));
     const c = papel.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, papel.width, papel.height); c.drawImage(i, 0, 0, papel.width, papel.height);
-    let texto; for (const q of [.85, .7, .5]) { texto = papel.toDataURL('image/jpeg', q); if (texto.length < 600_000) break; } return texto;
+    let texto; for (const q of [.85, .7, .5, .35]) { texto = papel.toDataURL('image/jpeg', q); if (texto.length < limite) break; } return texto;
   } finally { URL.revokeObjectURL(endereco); }
 }

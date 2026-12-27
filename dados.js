@@ -147,6 +147,8 @@ export function atualizarCobrancas(estado, hoje) {
     return c.mes === atual && valorDoAluno(estado, a) > 0;
   });
   for (const e of estado.eventos) if (e.alunos) e.alunos = e.alunos.filter((id) => alunos.has(id));
+  // A imagem do folder só serve até o evento. Depois sai, para os dados não crescerem sem parar.
+  for (const e of estado.eventos) if (e.folder?.imagem && e.data < hoje) delete e.folder.imagem;
   // O preço corrigido no cadastro vale para o produto ainda em aberto, menos o de meses passados.
   for (const c of estado.cobrancas) if (c.produto && !resolvida(c) && c.mes >= atual) { const p = acharPlano(estado, c.produto); if (p) Object.assign(c, { valor: p.opcao.valor, itens: [nomeProduto(p.servico, p.sub)] }); }
   for (const c of estado.cobrancas) if (!avulsa(c) && !resolvida(c) && c.mes === atual && alunos.get(c.alunoId).ativo) Object.assign(c, montar(estado, alunos.get(c.alunoId), c.mes));
@@ -268,6 +270,9 @@ export function guardarEvento(estado, e, novos = []) {
   for (const c of cobrancasDoEvento(estado, e.id)) if (c.pagoEm) quer.delete(c.alunoId); else { Object.assign(c, certo); quer.delete(c.alunoId); }
   for (const alunoId of quer) estado.cobrancas.push({ id: novoId(), alunoId, ...certo, pagoEm: null, evento: e.id });
 }
+// Folder de divulgação do evento: o que a pessoa completou (campo "folder"). Título, dia, horário e valor vêm do próprio evento.
+export const folderDoEvento = (e) => ({ local: '', texto: 'Contamos com a sua presença!', imagem: '', semValor: false, ...e.folder });
+export function guardarFolder(estado, id, f) { const e = estado.eventos.find((x) => x.id === id); if (e) e.folder = { local: f.local.trim(), texto: f.texto.trim(), ...(f.imagem && { imagem: f.imagem }), ...(f.semValor && { semValor: true }) }; }
 export function apagarEvento(estado, id) { estado.eventos = estado.eventos.filter((e) => e.id !== id); estado.cobrancas = estado.cobrancas.filter((c) => c.evento !== id || c.pagoEm); }
 
 // "retomada": o aluno já cadastrado que estava inativo ou sem serviço volta a pagar daqui para a frente.
@@ -412,7 +417,7 @@ export function validarEstado(d) {
     && d.servicos.every((s) => t(s.id) && t(s.nome) && (s.tipo === undefined || s.tipo === 'produto') && Array.isArray(s.subs) && s.subs.every((x) => t(x.id) && t(x.nome) && Array.isArray(x.opcoes) && x.opcoes.every((o) => t(o.id) && num(o.valor) && dias(o.dias) && (o.livre === undefined || o.livre === true) && (o.estoque === undefined || Number.isInteger(o.estoque)) && hora(o.hora))))
     && d.alunos.every((a) => ['id', 'nome', 'nascimento', 'responsavel', 'whatsapp', 'obs'].every((k) => t(a[k])) && Array.isArray(a.planos) && a.planos.every((p) => p && t(p.servicoId) && t(p.subId) && t(p.opcaoId) && (p.dias === undefined || dias(p.dias)) && hora(p.hora)) && mes(a.cobrarDesde) && (a.retomada === undefined || mes(a.retomada)) && (a.categoria === undefined || t(a.categoria)) && data(a.criadoEm) && num(a.vencimento) && a.vencimento >= 1 && a.vencimento <= 31)
     && d.cobrancas.every((c) => t(c.id) && t(c.alunoId) && mes(c.mes) && data(c.vencimento) && num(c.valor) && Array.isArray(c.itens) && (c.partes === undefined || (Array.isArray(c.partes) && c.partes.every((p) => t(p?.nome) && num(p.valor) && (p.servicoId === undefined || t(p.servicoId))))) && (!c.pagoEm || (data(c.pagoEm) && num(c.valorPago))) && (c.produto === undefined || (t(c.produto?.servicoId) && t(c.produto.subId) && t(c.produto.opcaoId))) && (c.evento === undefined || t(c.evento)))
-    && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))) && (e.presenca === undefined || presenca(e.presenca)))
+    && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))) && (e.presenca === undefined || presenca(e.presenca)) && (e.folder === undefined || (e.folder && t(e.folder.local) && t(e.folder.texto) && foto(e.folder.imagem) && (e.folder.semValor === undefined || e.folder.semValor === true))))
     && (d.presencas === undefined || (Array.isArray(d.presencas) && d.presencas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || (x.hora !== undefined && hora(x.hora))) && presenca(x.alunos))))
     && (d.despesas === undefined || (Array.isArray(d.despesas) && d.despesas.every((x) => x && t(x.id) && data(x.data) && t(x.descricao) && num(x.valor) && t(x.onde) && t(x.nome))))
     && (d.config === undefined || (d.config && typeof d.config === 'object' && conf(d.config.aniversario) && conf(d.config.cobranca)))

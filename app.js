@@ -59,13 +59,13 @@ const rota = () => { const [tela = '', id = ''] = location.hash.replace(/^#\/?/,
 const ir = (hash) => { location.hash = hash; };
 const sair = (reserva) => (ui.passos > 0 ? history.back() : location.replace(reserva));
 
-const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, categoria: telaCategoria, evento: telaEvento, despesa: telaDespesa, copia: telaCopia };
+const TELAS = { calendario: telaCalendario, pagamentos: telaPagamentos, cadastro: telaCadastro, aluno: telaAluno, servico: telaServico, categoria: telaCategoria, evento: telaEvento, folder: telaFolder, despesa: telaDespesa, copia: telaCopia };
 function desenhar({ foco } = {}) {
   const r = rota(), fazer = TELAS[r.tela] ?? telaCalendario, manter = document.activeElement?.id, altura = scrollY, mudou = ui.tela !== r.hash;
   const { titulo, corpo, voltar, abas, acao } = fazer(r);
   $('#topo').innerHTML = junta(h`<div class="faixa">${voltar ? h`<button class="redondo" data-acao="voltar" data-para="${voltar}" aria-label="Voltar">${ico('voltar')}</button>` : h`<img src="icones/escudo.png" alt="">`}<h1>${titulo}</h1>${acao}</div>${abas}`);
   $('#tela').innerHTML = junta(corpo);
-  document.body.classList.toggle('formulario', ['aluno', 'servico', 'categoria', 'evento', 'despesa'].includes(r.tela));
+  document.body.classList.toggle('formulario', ['aluno', 'servico', 'categoria', 'evento', 'folder', 'despesa'].includes(r.tela));
   const aba = voltar ? voltar.split('/')[1] : (TELAS[r.tela] ? r.tela : 'calendario');
   $('#menu').innerHTML = junta([['calendario', 'Calendário', '#/calendario'], ['pagamentos', 'Financeiro', '#/pagamentos'], ['cadastro', 'Cadastro', '#/cadastro/alunos']].map(([n, t, para]) => h`<a href="${para}" ${aba === n ? new Pagina('aria-current="page"') : ''}><span>${ico(n)}</span>${t}</a>`));
   document.title = `${titulo} · Primeiro Toque`; ui.tela = r.hash;
@@ -96,7 +96,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.16.1', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.17.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -141,7 +141,7 @@ function linhaEvento(e) {
   const conta = [e.valor > 0 ? `${D.dinheiro(e.valor)} por aluno` : l.length > 0 && plural(l.length, 'aluno', 'alunos'), e.valor > 0 && (c.length ? `Pagos: ${c.filter((x) => x.pagoEm).length} de ${c.length}` : !l.length && 'Falta escolher os alunos')].filter(Boolean);
   const topo = h`<span class="selo">${ico(feito ? 'certo' : 'bandeira')}</span><span class="meio"><strong>${e.titulo}</strong>${e.obs && h`<span class="menor">${e.obs}</span>`}${conta.map((x) => h`<span class="menor">${x}</span>`)}${feito && h`<span class="menor">Concluído em ${D.dataBr(e.concluidoEm)}</span>`}</span>${e.hora && h`<strong class="num">${e.hora}</strong>`}`;
   return h`<li class="evento ${feito && 'feito'}">${l.length ? h`<div class="abre"><div class="linha">${topo}</div>${nomesMarcados(l, e.presenca)}${botaoPresenca(`li-${e.id}`, l, e.presenca, e.data, e.titulo, h`data-evento="${e.id}"`)}</div>` : h`<a class="linha" href="#/evento/${e.id}">${topo}</a>`}
-    <button class="botao ${feito ? 'texto' : 'suave'}" id="ev-${e.id}" data-acao="concluirEvento" data-id="${e.id}" aria-label="${feito ? 'Desfazer a conclusão de' : 'Concluir'} ${e.titulo}">${!feito && ico('certo')}${feito ? 'Desfazer' : 'Concluir'}</button></li>`;
+    <div class="botoes"><button class="botao ${feito ? 'texto' : 'suave'}" id="ev-${e.id}" data-acao="concluirEvento" data-id="${e.id}" aria-label="${feito ? 'Desfazer a conclusão de' : 'Concluir'} ${e.titulo}">${!feito && ico('certo')}${feito ? 'Desfazer' : 'Concluir'}</button>${!feito && e.data >= hoje && h`<a class="botao suave" id="fo-${e.id}" href="#/folder/${e.id}" aria-label="Divulgar ${e.titulo} no WhatsApp">${ico('whatsapp')}Divulgar</a>`}</div></li>`;
 }
 function quadroTreino(t) {
   const feito = !!t.feita, nome = `${t.servico.nome} ${t.sub.nome}${t.hora && ` das ${t.hora}`}`;
@@ -353,7 +353,7 @@ function telaEvento({ id }) {
       <div class="campo"><span class="rotulo">Alunos${l.length > 0 && ` (${l.length})`}</span>${l.length > 0 && h`<div class="fichas">${l.map((a) => h`<span class="ficha">${a.nome}${pagou.has(a.id) ? ': já pagou' : !a.ativo && ' (inativo)'}<button type="button" data-acao="tirarDoEvento" data-id="${a.id}" aria-label="Tirar ${a.nome} deste evento">${ico('fechar')}</button></span>`)}</div>`}<button type="button" class="botao suave" id="alunos-evento" data-acao="alunosEvento">${ico('alunos')}Adicionar alunos</button></div>
       ${categoriaNoEvento(e)}
       <p class="menor">Cada aluno recebe uma cobrança em Pagamentos, que vence no dia do evento. Sem valor, ninguém é cobrado.${pagou.size > 0 && ' O que já foi pago não muda.'}</p></section>
-    ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarEvento">Excluir evento</button>`}
+    ${!ui.form.novo && h`<a class="botao claro" href="#/folder/${e.id}">${ico('whatsapp')}Folder para divulgar</a><button type="button" class="botao texto risco" data-acao="apagarEvento">Excluir evento</button>`}
     <div class="salvar"><button class="botao">${ico('certo')}Salvar evento</button></div></form>` };
 }
 
@@ -429,9 +429,9 @@ function cartaoCobrar({ aluno, deve, itens }, mes, m, exemplo) {
   return mostrarImagem({ titulo: `Cobrança de ${aluno.nome}`, aluno, texto, nome: nomeArquivo('cobranca', aluno), exemplo, fazer: () => I.cartaoCobranca({ mes: nomeDoMes[0].toUpperCase() + nomeDoMes.slice(1), aluno: aluno.nome, itens, total, texto }) });
 }
 function itemDaCobranca(c) { const venceu = D.situacao(c, hoje) === 'atrasada'; return { nome: nomeCobranca(c, ui.mesPag.slice(0, 4)), detalhe: [...(D.avulsa(c) ? [] : [(c.partes ?? []).map((p) => p.nome).join(' + ')]), `${venceu ? 'Venceu' : 'Vence'} em ${D.dataBr(c.vencimento)}`].filter(Boolean).join('\n'), valor: D.dinheiro(c.valor) }; }
-async function enviarImagem({ outro }) {
-  const { arquivo, texto, numero } = ui.folha;
-  if (celular) { const leitor = new FileReader(); leitor.onload = () => celular.enviarImagem(leitor.result.split(',')[1], texto, outro ? '' : numero); leitor.readAsDataURL(arquivo); return; }
+const enviarImagem = ({ outro }) => mandarImagem({ ...ui.folha, ...(outro && { numero: '' }) });
+async function mandarImagem({ arquivo, texto, numero }) {
+  if (celular) { const leitor = new FileReader(); leitor.onload = () => celular.enviarImagem(leitor.result.split(',')[1], texto, numero); leitor.readAsDataURL(arquivo); return; }
   const envio = { files: [arquivo], ...(texto && { text: texto }) };
   if (navigator.canShare?.(envio)) return navigator.share(envio).catch((e) => { if (e.name !== 'AbortError') informar('Não consegui abrir o envio', 'Feche esta janela e tente de novo.'); });
   baixar(arquivo); fecharFolha(); recado('Imagem salva. Abra o WhatsApp e anexe a imagem.');
@@ -491,6 +491,33 @@ function listaMarcar() {
 function mudouTurma() { $('#marcar').innerHTML = junta(listaMarcar()); mudouMarcados(); }
 function mudouMarcados() { const g = $('#grupos'), manter = document.activeElement?.id; $('#usar-turma').textContent = textoTurma(); if (g) { g.innerHTML = junta(botoesGrupo()); if (manter?.startsWith('g-')) document.getElementById(manter)?.focus({ preventScroll: true }); } }
 function cadastrarNome() { const f = ui.folha, a = { ...D.novoAluno(hoje), nome: f.busca.trim() }; f.novos.push(a); f.ids.add(a.id); limparBusca(); }
+// Folder do evento: a imagem de cima muda enquanto a pessoa escreve, e cada mudança já fica guardada no evento.
+function telaFolder({ id }) {
+  const e = estado.eventos.find((x) => x.id === id); if (!e) return { titulo: 'Calendário', voltar: '#/calendario', corpo: h`<p>Este evento não existe mais.</p>` };
+  if (ui.form?.hash !== location.hash) { ui.form = { hash: location.hash, tipo: 'folder', id, dados: { ...D.folderDoEvento(e), comValor: !e.folder?.semValor }, previa: '', velho: false }; ui.erros = {}; ui.sujo = false; pintarFolder(); }
+  const { dados, previa } = ui.form;
+  return { titulo: 'Folder do evento', voltar: '#/calendario', corpo: h`<form class="pilha config" id="form" data-enviar="enviarFolder" novalidate>
+    <div class="previa"><img id="previa" ${previa && new Pagina(`src="${previa}"`)} alt="Folder de ${e.titulo}"></div>
+    <section class="cartao pilha">
+      <div class="campo"><span class="rotulo">Imagem (opcional)</span><button type="button" class="botao suave" id="escolher-foto" data-acao="escolherFoto">${ico('foto')}${dados.imagem ? 'Trocar imagem' : 'Colocar imagem'}</button>${dados.imagem && h`<button type="button" class="botao texto risco" data-acao="tirarFoto">Tirar imagem</button>`}<input type="file" id="foto" accept="image/*" hidden></div>
+      ${campo('local', 'Local', { extra: 'placeholder="Onde vai ser" maxlength="90"' })}
+      <div class="campo">${campo('texto', 'Texto', { tipo: 'longo', extra: 'maxlength="300"' })}${e.obs && marcas('texto', [[e.obs, 'Observação do evento']])}</div>
+      ${e.valor > 0 && h`<label class="escolha"><input type="checkbox" id="c-comValor" data-campo="comValor" data-tipo="marcado" ${dados.comValor && new Pagina('checked')}><span>Mostrar o valor<small class="menor">${D.dinheiro(e.valor)} por aluno</small></span></label>`}
+      <p class="menor">O nome, o dia, o horário e o valor vêm do evento. <a href="#/evento/${e.id}">Editar evento</a></p></section>
+    <p class="menor" style="text-align:center">O que você muda aqui já fica guardado. A imagem fica até o dia do evento.</p>
+    <div class="salvar"><button class="botao">${ico('whatsapp')}Enviar pelo WhatsApp</button></div></form>` };
+}
+let vezFolder = 0, esperaFolder = 0;
+async function pintarFolder() {
+  const f = ui.form, vez = ++vezFolder, e = estado.eventos.find((x) => x.id === f?.id); if (f?.tipo !== 'folder' || !e) return;
+  const { imagem, local, texto, comValor } = f.dados;
+  try {
+    const pronta = await I.folderEvento({ imagem, titulo: e.titulo, dia: D.dataLonga(e.data), hora: e.hora, local: local.trim(), valor: e.valor > 0 && comValor ? `${D.dinheiro(e.valor)} por aluno` : '', texto: texto.trim() });
+    if (vez !== vezFolder || ui.form !== f) return; URL.revokeObjectURL(f.previa); f.arquivo = new File([pronta], `${nomeArquivo('evento', { nome: e.titulo })}.jpg`, { type: 'image/jpeg' }); f.previa = URL.createObjectURL(f.arquivo); const i = $('#previa'); if (i) i.src = f.previa;
+  } catch (x) { console.error(x); recado('Não consegui montar o folder. Tente de novo.'); }
+}
+function guardarFolder() { const f = ui.form; clearTimeout(esperaFolder); if (f?.tipo !== 'folder' || !f.velho) return; f.velho = false; mudar((x) => D.guardarFolder(x, f.id, { ...f.dados, semValor: !f.dados.comValor })); }
+function mudouFolder(espera = 300) { ui.form.velho = true; clearTimeout(esperaFolder); esperaFolder = setTimeout(() => { guardarFolder(); pintarFolder(); }, espera); }
 function limparBusca() { ui.folha.busca = ''; $('#busca-aluno').value = ''; mudouTurma(); $('#marcar').scrollTop = 0; }
 
 // Lista de presença do evento ou da aula. Cada toque já grava, como em Concluir.
@@ -513,6 +540,9 @@ function marcarPresenca(ids, foi) {
   desenhar(); const x = acharPresenca(f); if (!x?.alunos.length) return fecharFolha();
   $('#topo-presenca').innerHTML = junta(topoPresenca(x)); $('#chamada').innerHTML = junta(linhasPresenca(x)); (document.getElementById(manter) ?? folha).focus({ preventScroll: true });
 }
+
+// A mesma escolha de imagem serve para o aniversário e para o folder do evento.
+function trocarFoto(imagem) { if (ui.form.tipo === 'folder') { ui.form.dados.imagem = imagem; mudouFolder(0); } else { ui.form.dados.aniversario.imagem = imagem; mexeu(); } desenhar(); }
 
 // Ações dos botões -------------------------------------------------------------------
 const mexeu = () => { ui.sujo = true; };
@@ -544,7 +574,7 @@ const ACOES = {
   },
   apagarDespesa: async () => { const d = ui.form.dados; if (await perguntar('Excluir a despesa?', `${estado.despesas.find((x) => x.id === d.id).descricao} sai do resumo do mês.`, 'Excluir') && mudar((e) => D.apagarDespesa(e, d.id))) terminou('Despesa excluída.', '#/pagamentos/resumo'); },
   abrirEstoque: (b) => { ui.folha = null; folhaEstoque(b.id); },
-  escolherFoto: () => $('#foto').click(), tirarFoto: () => { ui.form.dados.aniversario.imagem = ''; mexeu(); desenhar(); },
+  escolherFoto: () => $('#foto').click(), tirarFoto: () => trocarFoto(''),
   // Põe [nome], [valor]... onde está o cursor, como se a pessoa tivesse digitado.
   porMarca: (b) => { const el = document.getElementById(`c-${b.onde}`); el.setRangeText(b.marca, el.selectionStart, el.selectionEnd, 'end'); el.focus(); el.dispatchEvent(new Event('input', { bubbles: true })); },
   verCartao: (b) => { const m = ui.form.dados, a = estado.alunos.filter((x) => x.ativo).sort(D.porNome)[0] ?? { nome: 'Ana Lima' }; if (b.qual === 'aniversario') cartaoParabens(a, 9, m.aniversario, true); else cartaoCobrar({ aluno: a, deve: 12000, itens: [{ nome: `Mensalidade de ${D.MESES[Number(hoje.slice(5, 7)) - 1]}`, detalhe: `Vence em ${D.dataBr(`${hoje.slice(0, 7)}-10`)}`, valor: D.dinheiro(12000) }] }, D.mesDe(hoje), m.cobranca, true); },
@@ -620,6 +650,8 @@ const ENVIOS = {
     const falta = e.valor > 0 && !e.alunos.length; if (!e.valor) delete e.valor; if (!e.alunos.length) delete e.alunos;
     if (mudar((x) => D.guardarEvento(x, e, novos))) { ui.dia = e.data; ui.mes = D.mesDe(e.data); terminou(falta ? 'Evento salvo. Falta escolher os alunos.' : 'Evento salvo.', '#/calendario'); }
   },
+  // Sem número: a pessoa escolhe os grupos e os contatos dentro do WhatsApp.
+  enviarFolder: async () => { const f = ui.form; if (f.velho || !f.arquivo) { guardarFolder(); await pintarFolder(); } if (ui.form === f && f.arquivo) mandarImagem({ arquivo: f.arquivo, texto: '', numero: '' }); },
   salvarEstoque: () => {
     const f = ui.folha, n = f.dados.total; f.erros = {}; if (n === null) { f.erros.total = 'Informe a quantidade.'; return folhaEstoque(f.id); }
     if (mudar((e) => D.guardarEstoque(e, f.id, n))) { fecharFolha(); recado('Estoque salvo.'); desenhar(); }
@@ -659,6 +691,7 @@ document.addEventListener('input', (e) => {
   if (c === 'vencimento' || c === 'ativo') acertarMes();
   // O horário do serviço muda o que falta em cada aluno. Troca só as fichas, para não tirar a pessoa do campo.
   const linha = /^subs\.(\d+)\.opcoes\.(\d+)\.hora$/.exec(c); if (linha) { const [, i, j] = linha; document.getElementById(`alunos-${i}-${j}`).outerHTML = junta(alunosDaOpcao(dados.subs[i].opcoes[j], i, j)); }
+  if (f.tipo === 'folder') return mudouFolder();
   mexeu(); if ('redesenha' in el.dataset) desenhar();
 });
 document.addEventListener('change', (e) => {
@@ -669,7 +702,7 @@ document.addEventListener('change', (e) => {
   } else if (el.id === 'mais-categoria') {
     const e = ui.form.dados, c = estado.categorias.find((x) => x.id === el.value), ids = c ? D.faltamNoEvento(estado, e, c.id) : []; if (!ids.length) return;
     e.alunos = [...e.alunos, ...ids]; recado(`${c.nome}: ${plural(ids.length, 'aluno adicionado', 'alunos adicionados')}.`); mexeu(); desenhar();
-  } else if (el.id === 'foto' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; I.reduzirFoto(arquivo).then((imagem) => { if (ui.form?.tipo !== 'config') return; ui.form.dados.aniversario.imagem = imagem; mexeu(); desenhar(); }, () => informar('Não deu para usar esta imagem', 'Escolha uma foto ou um print guardado no aparelho.'));
+  } else if (el.id === 'foto' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; const f = ui.form; I.reduzirFoto(arquivo, f?.tipo === 'folder' ? 350_000 : undefined).then((imagem) => { if (f && ui.form === f) trocarFoto(imagem); }, () => informar('Não deu para usar esta imagem', 'Escolha uma foto ou um print guardado no aparelho.'));
   } else if (el.id === 'arquivo' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; restaurar(arquivo); }
   else if (el.dataset.tipo === 'dinheiro') el.value = D.valorCampo(D.lerValor(el.value)); else if (el.dataset.tipo === 'digitada') el.value = D.mascaraData(el.value); else if (el.dataset.tipo === 'telefone') { el.value = D.telefone(el.value); ui.form.dados.whatsapp = el.value; }
 });
@@ -688,7 +721,7 @@ addEventListener('hashchange', async () => {
     if (await perguntar('Sair sem salvar?', 'O que você preencheu aqui será perdido.', 'Sair sem salvar')) { ui.sujo = false; ui.form = null; ui.passos = Math.max(0, ui.passos - 1); location.replace(destino || '#/calendario'); }
     return;
   }
-  if (responder === null) fecharFolha();
+  guardarFolder(); if (responder === null) fecharFolha();
   if (destino !== ui.form?.hash) ui.form = null;
   if (destino !== ultimo) ui.passos += 1; ultimo = destino;
   desenhar();
@@ -698,7 +731,7 @@ addEventListener('beforeunload', (e) => { if (ui.sujo) e.preventDefault(); });
 window.copiaPronta = copiaPronta;
 window.voltarCelular = () => {
   const r = rota();
-  if (folha.open) fecharFolha(); else if (r.tela === 'evento') sair('#/calendario'); else if (r.tela === 'categoria') sair('#/cadastro/categorias'); else if (r.tela === 'despesa') sair('#/pagamentos/resumo'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
+  if (folha.open) fecharFolha(); else if (['evento', 'folder'].includes(r.tela)) sair('#/calendario'); else if (r.tela === 'categoria') sair('#/cadastro/categorias'); else if (r.tela === 'despesa') sair('#/pagamentos/resumo'); else if (['aluno', 'servico', 'copia'].includes(r.tela)) sair('#/cadastro/alunos'); else if (r.tela !== 'calendario') location.replace('#/calendario'); else return false;
   return true;
 };
 // Outra janela do app gravou, ou o dia virou com o app aberto: mostra o atual.
