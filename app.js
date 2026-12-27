@@ -1,5 +1,6 @@
 // Telas do Primeiro Toque. As contas e regras ficam em dados.js.
 import * as D from './dados.js';
+import * as I from './imagens.js';
 
 const GAVETA = 'primeiro-toque', CORES = ['#2e5924', '#e2512a', '#1d6a96', '#b98900', '#7a4e9e', '#00857a'];
 const $ = (s, em = document) => em.querySelector(s);
@@ -21,6 +22,9 @@ const DESENHOS = {
   lixeira: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5.500M14 11v5.500"/>', copia: '<path d="M12 3v11M7.500 10 12 14.500 16.500 10M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   atualizar: '<path d="M20 11a8 8 0 1 0-2.300 6.300M20 4.500V11h-6.500"/>', fechar: '<path d="m6 6 12 12M18 6 6 18"/>',
   lupa: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', bandeira: '<path d="M5 21V4M5 4h13l-3 4.500 3 4.500H5"/>',
+  caixa: '<path d="M3.500 7.500 12 3l8.500 4.500v9L12 21l-8.500-4.500zM3.500 7.500 12 12l8.500-4.500M12 12v9M7.700 5.300l8.500 4.500"/>', foto: '<rect x="3" y="4" width="18" height="16" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.600"/><path d="m4 18 5-5 3.500 3.500L16 13l4.500 4.500"/>',
+  bolo: '<path d="M3 21h18M5 21v-6.500A2.500 2.500 0 0 1 7.500 12h9a2.500 2.500 0 0 1 2.500 2.500V21M5 16.500c1.200 1.100 2.300 1.100 3.500 0s2.300-1.100 3.500 0 2.300 1.100 3.500 0 2.300-1.100 3.500 0M12 12V8.500M12 6c-1.200-1.100-1.200-2.200 0-3.500C13.200 3.800 13.200 4.900 12 6z"/>',
+  whatsapp: '<path d="m3 21 1.300-4.700A9 9 0 1 1 7.800 19.800z"/><path d="M8.900 8.200c-.5 3.900 3 7.400 6.900 6.900l.7-1.900-2.200-1.100-1 1c-1.100-.5-1.900-1.300-2.400-2.400l1-1-1.100-2.200z"/>',
 };
 const ico = (n) => new Pagina(`<svg viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[n]}</svg>`);
 
@@ -82,6 +86,7 @@ function campo(c, rotulo, { tipo = 'texto', extra = '', valor = pegar(ui.form.da
   const id = `c-${c}`, comum = h`id="${id}" data-campo="${c}" data-tipo="${tipo}" ${invalido(c)} ${new Pagina(extra)}`;
   const caixa = tipo === 'dinheiro' ? h`<div class="reais"><input class="entrada num" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${D.valorCampo(valor)}" ${comum}></div>`
     : tipo === 'longo' ? h`<textarea class="entrada" rows="3" ${comum}>${valor}</textarea>`
+      : tipo === 'quantidade' ? h`<input class="entrada num" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="7" value="${valor}" ${comum}>`
       : tipo === 'digitada' ? h`<input class="entrada num" inputmode="numeric" autocomplete="off" placeholder="dia/mês/ano" maxlength="10" value="${D.ehData(valor) ? D.dataBr(valor) : valor}" ${comum}>`
       : h`<input class="entrada" type="${{ data: 'date', hora: 'time', telefone: 'tel' }[tipo] ?? 'text'}" autocomplete="off" value="${valor}" ${comum}>`;
   return h`<div class="campo"><label for="${id}">${rotulo}</label>${caixa}${erro(c)}</div>`;
@@ -91,7 +96,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.15.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.16.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -147,11 +152,12 @@ function quadroTreino(t) {
 const comoInstalar = () => h`<section class="cartao pilha instalar"><h2>Coloque o app na tela do iPhone</h2><ol><li>Toque em <strong>Compartilhar</strong> ${ico('compartilhar')}, na barra do Safari. Se não aparecer, toque antes nos três pontos.</li><li>Role a lista e escolha <strong>Adicionar à Tela de Início</strong>.</li><li>Abra pelo escudo que vai aparecer entre os seus apps.</li></ol><p><strong>Cadastre só depois de abrir pelo escudo.</strong> O que for cadastrado aqui no Safari não aparece lá.</p></section>`;
 function telaCalendario() {
   const dias = D.diasNoMes(ui.mes), antes = D.diaSemana(`${ui.mes}-01`), treinos = D.treinosDoDia(estado, ui.dia), eventos = D.eventosDoDia(estado, ui.dia);
-  // Bolinha: dia com evento ou com aluno marcado. Treino sem ninguém não ganha bolinha. Tudo concluído: círculo verde com o sinal de ok.
+  const festas = D.aniversariantes(estado, ui.dia);
+  // Bolinha verde: dia com evento ou com aluno marcado. Bolinha amarela: aniversário de aluno. Treino sem ninguém não ganha bolinha. Tudo concluído: círculo verde com o sinal de ok.
   const quadro = Array.from({ length: dias }, (_, i) => {
-    const data = `${ui.mes}-${String(i + 1).padStart(2, '0')}`, t = D.treinosDoDia(estado, data), ev = D.eventosDoDia(estado, data), pronto = D.diaPronto(t, ev);
-    const fala = [D.dataLonga(data), data === hoje && 'hoje', t.length && plural(t.length, 'treino', 'treinos'), ev.length && plural(ev.length, 'evento', 'eventos'), pronto && 'tudo concluído'].filter(Boolean).join(', ');
-    return h`<button class="dia ${data === hoje && 'hoje'} ${pronto && 'pronto'}" id="d-${data}" data-acao="dia" data-dia="${data}" aria-pressed="${String(data === ui.dia)}" aria-label="${fala}" style="${i === 0 && `grid-column:${antes + 1}`}">${pronto ? h`<span>${i + 1}</span>${ico('certo')}` : i + 1}${!pronto && (ev.length > 0 || t.some((x) => x.alunos.length)) && h`<i><b></b></i>`}</button>`;
+    const data = `${ui.mes}-${String(i + 1).padStart(2, '0')}`, t = D.treinosDoDia(estado, data), ev = D.eventosDoDia(estado, data), pronto = D.diaPronto(t, ev), festa = D.aniversariantes(estado, data), verde = !pronto && (ev.length > 0 || t.some((x) => x.alunos.length));
+    const fala = [D.dataLonga(data), data === hoje && 'hoje', t.length && plural(t.length, 'treino', 'treinos'), ev.length && plural(ev.length, 'evento', 'eventos'), pronto && 'tudo concluído', festa.length && `aniversário de ${festa.map((x) => x.aluno.nome).join(' e ')}`].filter(Boolean).join(', ');
+    return h`<button class="dia ${data === hoje && 'hoje'} ${pronto && 'pronto'}" id="d-${data}" data-acao="dia" data-dia="${data}" aria-pressed="${String(data === ui.dia)}" aria-label="${fala}" style="${i === 0 && `grid-column:${antes + 1}`}">${pronto ? h`<span>${i + 1}</span>${ico('certo')}` : i + 1}${(verde || festa.length > 0) && h`<i>${verde && h`<b></b>`}${festa.length > 0 && h`<b class="festa"></b>`}</i>`}</button>`;
   });
   return { titulo: 'Calendário', acao: h`${seloVersao()}<a class="redondo" href="#/evento/novo" aria-label="Novo evento">${ico('mais')}</a>`, corpo: h`${iphone && !peloIcone && comoInstalar()}
     <section class="cartao gramado">${trocaMes(ui.mes, 'mesCal')}<div class="semana">${D.DIAS_CURTOS.map((d) => h`<span aria-hidden="true">${d}</span>`)}${quadro}</div></section>
@@ -159,7 +165,8 @@ function telaCalendario() {
     ${eventos.length > 0 && h`<ul class="lista">${eventos.map(linhaEvento)}</ul>`}
     ${treinos.map(quadroTreino)}
     ${!soServicos().length ? vazio('servicos', 'Comece pelos serviços', 'Cadastre o serviço com os sub nomes, os dias e os valores. Os treinos aparecem aqui sozinhos.', ['Cadastrar serviço', '#/servico/novo'])
-    : !treinos.length && !eventos.length && h`<p class="menor" style="text-align:center">Nenhum treino neste dia.</p>`}
+    : !treinos.length && !eventos.length && !festas.length && h`<p class="menor" style="text-align:center">Nenhum treino neste dia.</p>`}
+    ${festas.length > 0 && h`<ul class="lista festas" aria-label="Aniversários">${festas.map(({ aluno, anos }) => h`<li><button class="linha" id="fe-${aluno.id}" data-acao="parabens" data-id="${aluno.id}"><span class="selo">${ico('bolo')}</span><span class="meio"><strong>${aluno.nome}</strong><span class="menor">Aniversário: ${plural(anos, 'ano', 'anos')}</span></span><span class="zap">${ico('whatsapp')}<span class="so-voz">Preparar a mensagem</span></span></button></li>`)}</ul>`}
     <a class="botao claro" href="#/evento/novo">${ico('mais')}Adicionar evento neste dia</a>` };
 }
 
@@ -174,7 +181,7 @@ function linhaCobranca(c) {
   return h`<li><button class="linha" id="p-${c.id}" data-acao="abrirCobranca" data-id="${c.id}"><span class="meio"><strong>${nomeCobranca(c, ui.mesPag.slice(0, 4))}</strong>${c.partes?.length > 1 && c.partes.map((p) => h`<span class="menor">${p.nome}: ${D.dinheiro(p.valor).replace(' ', '\u00a0')}</span>`)}<span class="menor">${detalhe}</span></span><span class="fim"><strong class="num">${D.dinheiro(s === 'paga' ? c.valorPago : c.valor)}</strong><span class="etiqueta ${s}">${SITUACAO[s]}</span></span></button></li>`;
 }
 // O total no alto do quadro é tudo o que o aluno deve, mesmo com o filtro mostrando só uma parte.
-const quadroAluno = (c) => h`<ul class="lista conta" aria-label="${c.aluno.nome}"><li class="linha topo"><h2 class="meio">${c.aluno.nome}</h2>${c.deve > 0 ? h`<p class="fim"><span class="menor">Deve</span><strong class="num">${D.dinheiro(c.deve)}</strong></p>` : h`<p class="menor">Não deve nada</p>`}</li>${c.mostra.map(linhaCobranca)}${c.depois > 0 && h`<li class="menor depois">Mais ${D.dinheiro(c.depois)} de produto ou evento nos próximos meses.</li>`}</ul>`;
+const quadroAluno = (c) => h`<ul class="lista conta" aria-label="${c.aluno.nome}"><li class="linha topo"><h2 class="meio">${c.aluno.nome}</h2>${c.deve > 0 ? h`<p class="fim"><span class="menor">Deve</span><strong class="num">${D.dinheiro(c.deve)}</strong></p>` : h`<p class="menor">Não deve nada</p>`}${c.deve > 0 && h`<button class="redondo zap" id="z-${c.aluno.id}" data-acao="cobrar" data-id="${c.aluno.id}" aria-label="Preparar a cobrança de ${c.aluno.nome} para o WhatsApp">${ico('whatsapp')}</button>`}</li>${c.mostra.map(linhaCobranca)}${c.depois > 0 && h`<li class="menor depois">Mais ${D.dinheiro(c.depois)} de produto ou evento nos próximos meses.</li>`}</ul>`;
 function telaPagamentos({ id }) {
   const aba = (para, texto, aqui) => h`<a href="${para}" data-acao="aba" ${aqui && new Pagina('aria-current="page"')}>${texto}</a>`, resumo = id === 'resumo';
   return { titulo: 'Financeiro', abas: h`<nav class="abas" aria-label="Financeiro">${aba('#/pagamentos', 'Pagamentos', !resumo)}${aba('#/pagamentos/resumo', 'Resumo', resumo)}</nav>`, corpo: h`${trocaMes(ui.mesPag, 'mesPag')}${resumo ? abaResumo() : abaPagamentos()}` };
@@ -209,10 +216,10 @@ function telaDespesa({ id }) {
     <div class="salvar"><button class="botao">${ico('certo')}Salvar despesa</button></div></form>` };
 }
 
-// Cadastro: abas Alunos, Serviços e Categorias ----------------------------------------------
+// Cadastro: abas Alunos, Serviços, Estoque, Categorias e Configurações ----------------------------------------------
 function telaCadastro({ id }) {
-  const qual = ['servicos', 'categorias'].includes(id) ? id : 'alunos', aba = (para, texto) => h`<a href="#/cadastro/${para}" data-acao="aba" ${qual === para && new Pagina('aria-current="page"')}>${texto}</a>`;
-  return { titulo: 'Cadastro', acao: h`<a class="redondo" href="#/copia" aria-label="Cópia de segurança">${ico('copia')}</a>`, abas: h`<nav class="abas" aria-label="Tipo de cadastro">${aba('alunos', 'Alunos')}${aba('servicos', 'Serviços')}${aba('categorias', 'Categorias')}</nav>`, corpo: { alunos: abaAlunos, servicos: abaServicos, categorias: abaCategorias }[qual]() };
+  const qual = ['servicos', 'estoque', 'categorias', 'configuracoes'].includes(id) ? id : 'alunos', aba = (para, texto) => h`<a href="#/cadastro/${para}" data-acao="aba" ${qual === para && new Pagina('aria-current="page"')}>${texto}</a>`;
+  return { titulo: 'Cadastro', acao: h`<a class="redondo" href="#/copia" aria-label="Cópia de segurança">${ico('copia')}</a>`, abas: h`<nav class="abas cinco" aria-label="Tipo de cadastro">${aba('alunos', 'Alunos')}${aba('servicos', 'Serviços')}${aba('estoque', 'Estoque')}${aba('categorias', 'Categorias')}${aba('configuracoes', 'Configurações')}</nav>`, corpo: { alunos: abaAlunos, servicos: abaServicos, estoque: abaEstoque, categorias: abaCategorias, configuracoes: abaConfiguracoes }[qual]() };
 }
 function abaAlunos() {
   if (!estado.alunos.length) return vazio('alunos', 'Nenhum aluno ainda', estado.servicos.length ? 'Cadastre o aluno e escolha o serviço, o sub nome e os dias dele.' : 'Dica: cadastre primeiro os serviços. Assim você já escolhe os dias e o valor de cada aluno.', ['Cadastrar aluno', '#/aluno/novo']);
@@ -226,11 +233,41 @@ function achados() {
 }
 const soServicos = () => estado.servicos.filter((s) => !D.ehProduto(s));
 function abaServicos() {
-  const produtos = estado.servicos.filter(D.ehProduto), servicos = soServicos(), topo = (s) => h`<div class="lado" style="justify-content:space-between;align-items:baseline"><h2>${s.nome}</h2><span class="menor" style="color:var(--verde);font-weight:700">Editar</span></div>`;
-  const linha = (a, b) => h`<div style="display:flex;justify-content:space-between;gap:12px"><span>${a}</span><span class="num" style="font-weight:700">${b}</span></div>`, novoProduto = h`<a class="botao claro" href="#/servico/produto">${ico('mais')}Cadastrar produto</a>`;
-  if (!estado.servicos.length) return h`${vazio('servicos', 'Nenhum serviço ainda', 'Exemplo: Futebol, com os sub nomes Sub-7 e Sub-9. Cada sub nome tem a sua lista de dias e valores.', ['Cadastrar serviço', '#/servico/novo'])}${novoProduto}<p class="menor" style="text-align:center">Produto é cobrado uma única vez, como um uniforme.</p>`;
-  return h`<a class="botao" href="#/servico/novo">${ico('mais')}Cadastrar serviço</a>${novoProduto}${servicos.map((s) => h`<a class="cartao treino" style="--cor:${CORES[estado.servicos.indexOf(s) % CORES.length]};color:inherit;text-decoration:none" href="#/servico/${s.id}"><div class="pilha" style="gap:12px">${topo(s)}${s.subs.map((x) => { const n = D.alunosDe(estado, { subId: x.id }).filter((a) => a.ativo).length; return h`<div><h3>${x.nome}${n > 0 && h` <span class="menor">(${plural(n, 'aluno', 'alunos')})</span>`}</h3>${x.opcoes.map((o) => linha(D.textoOpcao(o), D.dinheiro(o.valor)))}</div>`; })}</div></a>`)}
-    ${produtos.length > 0 && h`<h2>Produtos</h2>${produtos.map((s) => { const abertos = D.turmasDoServico(estado, s.id); return h`<a class="cartao pilha" style="gap:8px;color:inherit;text-decoration:none" href="#/servico/${s.id}">${topo(s)}${s.subs.map((x) => { const n = abertos[x.opcoes[0].id]?.length; return linha(h`${x.nome || 'Cobrado uma vez'}${n > 0 && h` <span class="menor">(${n} em aberto)</span>`}`, D.dinheiro(x.opcoes[0].valor)); })}</a>`; })}`}`;
+  const servicos = soServicos(), topo = (s) => h`<div class="lado" style="justify-content:space-between;align-items:baseline"><h2>${s.nome}</h2><span class="menor" style="color:var(--verde);font-weight:700">Editar</span></div>`;
+  const linha = (a, b) => h`<div style="display:flex;justify-content:space-between;gap:12px"><span>${a}</span><span class="num" style="font-weight:700">${b}</span></div>`;
+  if (!servicos.length) return vazio('servicos', 'Nenhum serviço ainda', 'Exemplo: Futebol, com os sub nomes Sub-7 e Sub-9. Cada sub nome tem a sua lista de dias e valores.', ['Cadastrar serviço', '#/servico/novo']);
+  return h`<a class="botao" href="#/servico/novo">${ico('mais')}Cadastrar serviço</a>${servicos.map((s) => h`<a class="cartao treino" style="--cor:${CORES[estado.servicos.indexOf(s) % CORES.length]};color:inherit;text-decoration:none" href="#/servico/${s.id}"><div class="pilha" style="gap:12px">${topo(s)}${s.subs.map((x) => { const n = D.alunosDe(estado, { subId: x.id }).filter((a) => a.ativo).length; return h`<div><h3>${x.nome}${n > 0 && h` <span class="menor">(${plural(n, 'aluno', 'alunos')})</span>`}</h3>${x.opcoes.map((o) => linha(D.textoOpcao(o), D.dinheiro(o.valor)))}</div>`; })}</div></a>`)}
+    ${estado.servicos.length > servicos.length && h`<p class="menor" style="text-align:center">Os produtos ficam na aba Estoque.</p>`}`;
+}
+// Produtos, com tamanho, valor e quantidade. Cada venda para um aluno tira uma unidade (dados.js).
+const corEstoque = (n) => (n === undefined ? '' : n > 0 ? 'paga' : 'atrasada');
+function abaEstoque() {
+  const produtos = estado.servicos.filter(D.ehProduto);
+  if (!produtos.length) return vazio('caixa', 'Nenhum produto ainda', 'Exemplo: Uniforme, com os tamanhos P, M e G. Quando você adiciona o produto em um aluno, sai uma unidade daqui sozinha.', ['Cadastrar produto', '#/servico/produto']);
+  return h`<a class="botao" href="#/servico/produto">${ico('mais')}Cadastrar produto</a>
+    ${produtos.map((s) => h`<ul class="lista conta" aria-label="${s.nome}"><li><a class="linha topo" href="#/servico/${s.id}"><h2 class="meio">${s.nome}</h2><span class="menor editar">Editar</span></a></li>${s.subs.map((x) => { const o = x.opcoes[0], abertas = estado.cobrancas.filter((c) => c.produto?.opcaoId === o.id && !D.resolvida(c)).length; return h`<li><button class="linha" id="es-${o.id}" data-acao="abrirEstoque" data-id="${o.id}"><span class="meio"><strong>${x.nome || 'Tamanho único'}</strong><span class="menor"><span class="num">${D.dinheiro(o.valor)}</span>${abertas > 0 && `, ${abertas} a receber`}</span></span><span class="etiqueta ${corEstoque(o.estoque)}">${D.textoEstoque(o.estoque)}</span>${ico('avancar')}</button></li>`; })}</ul>`)}
+    <p class="menor" style="text-align:center">Toque no tamanho para mudar a quantidade. Ao adicionar o produto em um aluno, sai uma unidade sozinha.</p>`;
+}
+function folhaEstoque(id) {
+  const x = todasOpcoes().find((y) => y.opcao.id === id); if (!x) return; const n = x.opcao.estoque;
+  if (ui.folha?.id !== id) ui.folha = { id, dados: { chegaram: null, total: n ?? null }, erros: {} };
+  abrirFolha(comFolha(() => h`<form data-enviar="salvarEstoque" novalidate><div><h2 id="folha-titulo">${D.nomeProduto(x.servico, x.sub)}</h2><p class="menor">${D.dinheiro(x.opcao.valor)}. ${D.textoEstoque(n)}.</p></div>
+    ${n === undefined ? campo('total', 'Quantos você tem hoje', { tipo: 'quantidade' }) : h`<div class="dois">${campo('chegaram', 'Chegaram mais', { tipo: 'quantidade' })}${campo('total', 'Fica no estoque', { tipo: 'quantidade' })}</div>`}
+    <div class="acoes"><button class="botao">${ico('certo')}Salvar estoque</button><button type="button" class="botao texto" data-acao="fechar">Cancelar</button></div></form>`), ui.folha);
+}
+
+// Configurações: a imagem e os textos das mensagens do WhatsApp.
+const marcas = (onde, l) => h`<div class="marcas"><span class="menor">Colocar no texto:</span>${l.map(([m, t]) => h`<button type="button" class="marca" data-acao="porMarca" data-onde="${onde}" data-marca="${m}">${t}</button>`)}</div>`;
+function abaConfiguracoes() {
+  if (ui.form?.hash !== location.hash) { ui.form = { hash: location.hash, tipo: 'config', dados: D.mensagens(estado) }; ui.erros = {}; ui.sujo = false; }
+  const { imagem } = ui.form.dados.aniversario, ver = (qual) => h`<button type="button" class="botao claro" id="ver-${qual}" data-acao="verCartao" data-qual="${qual}">Ver como fica</button>`;
+  return h`<form class="pilha config" data-enviar="salvarConfig" novalidate>
+    <section class="cartao pilha"><div><h2>Mensagem de aniversário</h2><p class="menor">No dia, o aluno aparece no Calendário. Toque nele para enviar.</p></div>
+      <div class="campo"><span class="rotulo">Imagem</span>${imagem ? h`<img class="foto" src="${imagem}" alt="Imagem escolhida para o aniversário">` : h`<p class="menor">Sem imagem, o cartão sai com o escudo.</p>`}<button type="button" class="botao suave" id="escolher-foto" data-acao="escolherFoto">${ico('foto')}${imagem ? 'Trocar imagem' : 'Colocar imagem'}</button>${imagem && h`<button type="button" class="botao texto risco" data-acao="tirarFoto">Tirar imagem</button>`}<input type="file" id="foto" accept="image/*" hidden></div>
+      <div class="campo">${campo('aniversario.texto', 'Mensagem', { tipo: 'longo', extra: 'maxlength="500"' })}${marcas('aniversario.texto', [['[nome]', 'Nome do aluno'], ['[idade]', 'Idade']])}</div>${ver('aniversario')}</section>
+    <section class="cartao pilha"><div><h2>Mensagem de cobrança</h2><p class="menor">Vai junto com os valores do aluno. É um bom lugar para a sua chave Pix.</p></div>
+      <div class="campo">${campo('cobranca.texto', 'Texto padrão', { tipo: 'longo', extra: 'maxlength="700"' })}${marcas('cobranca.texto', [['[nome]', 'Nome do aluno'], ['[valor]', 'Valor'], ['[mês]', 'Mês']])}</div>${ver('cobranca')}</section>
+    <button class="botao">${ico('certo')}Salvar configurações</button></form>`;
 }
 
 function abaCategorias() {
@@ -268,14 +305,14 @@ function telaServico({ id }) {
         ${campo(`${c}.hora`, 'Horário (opcional)', { tipo: 'hora' })}
         <div class="lado">${campo(`${c}.valor`, 'Valor por mês', { tipo: 'dinheiro' })}${sub.opcoes.length > 1 && h`<button type="button" class="lixeira" data-acao="tirarOpcao" data-i="${i}" data-j="${j}" aria-label="Remover estes dias e valor">${ico('lixeira')}</button>`}</div>${alunosDaOpcao(o, i, j)}</div>`; })}
         <button type="button" class="botao claro" data-acao="maisOpcao" data-i="${i}">${ico('mais')}Outros dias e valor</button>`;
-  const soValor = (sub, i) => h`${campo(`subs.${i}.opcoes.0.valor`, 'Valor, cobrado uma vez', { tipo: 'dinheiro' })}${alunosDaOpcao(sub.opcoes[0], i, 0)}`;
-  return { titulo: `${ui.form.novo ? 'Novo' : 'Editar'} ${coisa}`, voltar: '#/cadastro/servicos', corpo: h`<form class="pilha" id="form" data-enviar="salvarServico" novalidate>
+  const soValor = (sub, i) => h`<div class="dois">${campo(`subs.${i}.opcoes.0.valor`, 'Valor', { tipo: 'dinheiro' })}${campo(`subs.${i}.opcoes.0.estoque`, 'Em estoque', { tipo: 'quantidade' })}</div>${alunosDaOpcao(sub.opcoes[0], i, 0)}`;
+  return { titulo: `${ui.form.novo ? 'Novo' : 'Editar'} ${coisa}`, voltar: `#/cadastro/${produto ? 'estoque' : 'servicos'}`, corpo: h`<form class="pilha" id="form" data-enviar="salvarServico" novalidate>
     <section class="cartao">${campo('nome', `Nome do ${coisa}`, { extra: `placeholder="${produto ? 'Uniforme' : 'Futebol'}" maxlength="60"` })}</section>
-    ${produto && h`<p class="menor">Cada aluno recebe uma cobrança só, que vence junto da próxima mensalidade. Quem já pagou sai da lista de alunos.</p>`}
-    <h2>Sub nomes</h2>
-    ${s.subs.map((sub, i) => h`<section class="cartao sub"><header>${campo(`subs.${i}.nome`, produto && s.subs.length === 1 ? 'Sub nome (se tiver)' : 'Sub nome', { extra: `placeholder="${produto ? 'Tamanho M' : 'Sub-7'}" maxlength="60"` })}${s.subs.length > 1 && h`<button type="button" class="lixeira" data-acao="tirarSub" data-i="${i}" aria-label="Remover sub nome ${sub.nome || i + 1}">${ico('lixeira')}</button>`}</header>
+    ${produto && h`<p class="menor">Cada aluno recebe uma cobrança só, que vence junto da próxima mensalidade. Quem já pagou sai da lista de alunos.</p><p class="menor">Escreva a quantidade que você tem hoje. Cada aluno adicionado tira uma unidade.</p>`}
+    <h2>${produto ? 'Tamanhos' : 'Sub nomes'}</h2>
+    ${s.subs.map((sub, i) => h`<section class="cartao sub"><header>${campo(`subs.${i}.nome`, !produto ? 'Sub nome' : s.subs.length === 1 ? 'Tamanho (se tiver)' : 'Tamanho', { extra: `placeholder="${produto ? 'M' : 'Sub-7'}" maxlength="60"` })}${s.subs.length > 1 && h`<button type="button" class="lixeira" data-acao="tirarSub" data-i="${i}" aria-label="Remover ${produto ? 'tamanho' : 'sub nome'} ${sub.nome || i + 1}">${ico('lixeira')}</button>`}</header>
       <div class="pilha">${(produto ? soValor : diasEValor)(sub, i)}</div></section>`)}
-    <button type="button" class="botao claro" data-acao="maisSub">${ico('mais')}Outro sub nome</button>
+    <button type="button" class="botao claro" data-acao="maisSub">${ico('mais')}${produto ? 'Outro tamanho' : 'Outro sub nome'}</button>
     ${!ui.form.novo && h`<button type="button" class="botao texto risco" data-acao="apagarServico">Excluir ${coisa}</button>`}
     <div class="salvar"><button class="botao">${ico('certo')}Salvar ${coisa}</button></div></form>` };
 }
@@ -327,7 +364,8 @@ const opcaoUnica = () => { const l = todasOpcoes().filter((x) => !D.ehProduto(x.
 function servicosDoAluno(a) {
   // O serviço entra uma vez. O produto pode ser vendido de novo, então continua na lista.
   const livres = todasOpcoes().filter((x) => D.ehProduto(x.servico) || !a.planos.some((p) => p.opcaoId === x.opcao.id)), temProduto = livres.some((x) => D.ehProduto(x.servico)), valor = (x) => D.dinheiro(x.opcao.valor).replace(' ', '\u00a0');
-  const texto = (x) => (D.ehProduto(x.servico) ? `${x.sub.nome || x.servico.nome}: ${valor(x)}, uma vez` : `${x.sub.nome}, ${D.textoOpcao(x.opcao).replace('Sem', 'sem')}: ${valor(x)}`);
+  const resta = (x) => x.opcao.estoque - ui.form.novas.filter((p) => p.opcaoId === x.opcao.id).length + D.comprasDe(estado, a.id).filter((c) => c.produto.opcaoId === x.opcao.id && ui.form.tirar.includes(c.id)).length;
+  const texto = (x) => (D.ehProduto(x.servico) ? `${x.sub.nome || x.servico.nome}: ${valor(x)}, uma vez${x.opcao.estoque === undefined ? '' : resta(x) > 0 ? ` (${resta(x)} em estoque)` : ' (sem estoque)'}` : `${x.sub.nome}, ${D.textoOpcao(x.opcao).replace('Sem', 'sem')}: ${valor(x)}`);
   const linha = (nome, detalhe, quanto, botao) => h`<li class="linha"><span class="meio"><strong>${nome}</strong>${detalhe && h`<span class="menor">${detalhe}</span>`}</span>${quanto !== undefined && h`<strong class="num">${D.dinheiro(quanto)}</strong>`}${botao}</li>`;
   const tirar = (acao, dado, nome) => h`<button type="button" class="lixeira" data-acao="${acao}" data-i="${dado}" aria-label="Remover ${nome} do aluno">${ico('lixeira')}</button>`;
   const planos = a.planos.map((p, i) => { const x = D.acharPlano(estado, p); const l = linha(x?.servico.nome ?? 'Serviço que não existe mais', x && (x.opcao.livre ? x.sub.nome : `${x.sub.nome}, ${D.textoOpcao(x.opcao)}`), x?.opcao.valor, tirar('tirarPlano', i, x?.servico.nome ?? 'serviço')); return x ? h`${l}<li class="dias-aluno">${x.opcao.livre && h`<fieldset class="campo"><legend>Dias de treino</legend>${escolherDias(`planos.${i}.dias`, x.dias)}</fieldset>`}${campo(`planos.${i}.hora`, x.opcao.hora ? 'Outro horário (opcional)' : 'Horário', { tipo: 'hora' })}${x.opcao.hora && h`<p class="menor">O serviço é às ${x.opcao.hora}. Preencha só se este aluno treina em outro horário.</p>`}</li>` : l; });
@@ -372,6 +410,33 @@ function perguntar(titulo, texto, botao, perigo = true) {
 }
 const informar = (titulo, texto) => abrirFolha(h`<div><h2 id="folha-titulo">${titulo}</h2><p>${texto}</p><button class="botao" data-acao="fechar">Entendi</button></div>`);
 let tempo; function recado(t) { const r = $('#recado'); r.textContent = t; r.classList.add('aparece'); clearTimeout(tempo); tempo = setTimeout(() => r.classList.remove('aparece'), 3200); }
+
+// WhatsApp ---------------------------------------------------------------------
+// A imagem é desenhada em imagens.js e mostrada antes. No Android, abre direto na conversa do responsável; no iPhone, pela folha de compartilhar.
+let imagemAberta = '';
+async function mostrarImagem({ titulo, aluno, texto, nome, exemplo, fazer }) {
+  const onde = location.hash; let arquivo; try { arquivo = new File([await fazer()], `${nome}.jpg`, { type: 'image/jpeg' }); } catch (e) { console.error(e); return recado('Não consegui preparar a imagem. Tente de novo.'); }
+  if (onde !== location.hash) return; URL.revokeObjectURL(imagemAberta); imagemAberta = URL.createObjectURL(arquivo);
+  const numero = D.numeroWhatsapp(aluno.whatsapp), quem = numero && h`${aluno.responsavel && `${aluno.responsavel}, `}<span style="white-space:nowrap">${D.telefone(aluno.whatsapp)}</span>`;
+  abrirFolha(h`<div class="envio"><div><h2 id="folha-titulo">${titulo}</h2><p class="menor">${exemplo ? 'Exemplo. Com cada aluno, os dados são trocados.' : !numero ? 'Este aluno não tem WhatsApp no cadastro. Escolha o contato ao enviar.' : celular ? h`Para ${quem}` : h`Escolha o WhatsApp e depois o contato: ${quem}`}</p></div><img src="${imagemAberta}" alt="${titulo}">
+    <div class="acoes">${!exemplo && h`<button class="botao" data-acao="enviarImagem">${ico('whatsapp')}Enviar pelo WhatsApp</button>${celular && numero && h`<button class="botao texto" data-acao="enviarImagem" data-outro="sim">Escolher outro contato</button>`}${!celular && texto && h`<button class="botao texto" id="copiar" data-acao="copiarTexto">Copiar a mensagem</button>`}`}<button class="botao ${exemplo ? '' : 'texto'}" data-acao="fechar">Fechar</button></div></div>`, { arquivo, texto, numero });
+}
+const nomeArquivo = (t, a) => `${t}-${D.semAcento(a.nome).replace(/[^a-z0-9]+/g, '-')}`;
+// No aniversário a mensagem já está na imagem. Na cobrança ela vai também escrita, para dar para copiar o Pix.
+const cartaoParabens = (aluno, anos, m, exemplo) => mostrarImagem({ titulo: `Aniversário de ${aluno.nome}`, aluno, texto: '', nome: nomeArquivo('aniversario', aluno), exemplo, fazer: () => I.cartaoAniversario({ imagem: m.imagem, texto: D.montarTexto(m.texto, { nome: aluno.nome, idade: plural(anos, 'ano', 'anos') }) }) });
+function cartaoCobrar({ aluno, deve, itens }, mes, m, exemplo) {
+  const total = D.dinheiro(deve), nomeDoMes = D.nomeMes(mes), texto = D.montarTexto(m.texto, { nome: aluno.nome, valor: total, mes: nomeDoMes.split(' ')[0] });
+  return mostrarImagem({ titulo: `Cobrança de ${aluno.nome}`, aluno, texto, nome: nomeArquivo('cobranca', aluno), exemplo, fazer: () => I.cartaoCobranca({ mes: nomeDoMes[0].toUpperCase() + nomeDoMes.slice(1), aluno: aluno.nome, itens, total, texto }) });
+}
+function itemDaCobranca(c) { const venceu = D.situacao(c, hoje) === 'atrasada'; return { nome: nomeCobranca(c, ui.mesPag.slice(0, 4)), detalhe: [...(D.avulsa(c) ? [] : [(c.partes ?? []).map((p) => p.nome).join(' + ')]), `${venceu ? 'Venceu' : 'Vence'} em ${D.dataBr(c.vencimento)}`].filter(Boolean).join('\n'), valor: D.dinheiro(c.valor) }; }
+async function enviarImagem({ outro }) {
+  const { arquivo, texto, numero } = ui.folha;
+  if (celular) { const leitor = new FileReader(); leitor.onload = () => celular.enviarImagem(leitor.result.split(',')[1], texto, outro ? '' : numero); leitor.readAsDataURL(arquivo); return; }
+  const envio = { files: [arquivo], ...(texto && { text: texto }) };
+  if (navigator.canShare?.(envio)) return navigator.share(envio).catch((e) => { if (e.name !== 'AbortError') informar('Não consegui abrir o envio', 'Feche esta janela e tente de novo.'); });
+  baixar(arquivo); fecharFolha(); recado('Imagem salva. Abra o WhatsApp e anexe a imagem.');
+}
+window.envioFalhou = () => informar('Não consegui enviar', 'Confira se o WhatsApp está instalado neste celular e tente de novo.');
 
 // O campo da folha usa o mesmo "campo()" dos formulários.
 function comFolha(fazer) { const antes = [ui.form, ui.erros]; ui.form = ui.folha; ui.erros = ui.folha.erros; const r = fazer(); [ui.form, ui.erros] = antes; return r; }
@@ -478,12 +543,20 @@ const ACOES = {
     if (await perguntar('Excluir o evento?', `Ele sai do calendário${abertas ? `, e ${abertas === 1 ? 'a cobrança em aberto é apagada' : `as ${abertas} cobranças em aberto são apagadas`}` : ''}.${c.some((x) => x.pagoEm) ? ' Os pagamentos já recebidos continuam.' : ''}`, 'Excluir') && mudar((x) => D.apagarEvento(x, e.id))) terminou('Evento excluído.', '#/calendario');
   },
   apagarDespesa: async () => { const d = ui.form.dados; if (await perguntar('Excluir a despesa?', `${estado.despesas.find((x) => x.id === d.id).descricao} sai do resumo do mês.`, 'Excluir') && mudar((e) => D.apagarDespesa(e, d.id))) terminou('Despesa excluída.', '#/pagamentos/resumo'); },
+  abrirEstoque: (b) => { ui.folha = null; folhaEstoque(b.id); },
+  escolherFoto: () => $('#foto').click(), tirarFoto: () => { ui.form.dados.aniversario.imagem = ''; mexeu(); desenhar(); },
+  // Põe [nome], [valor]... onde está o cursor, como se a pessoa tivesse digitado.
+  porMarca: (b) => { const el = document.getElementById(`c-${b.onde}`); el.setRangeText(b.marca, el.selectionStart, el.selectionEnd, 'end'); el.focus(); el.dispatchEvent(new Event('input', { bubbles: true })); },
+  verCartao: (b) => { const m = ui.form.dados, a = estado.alunos.filter((x) => x.ativo).sort(D.porNome)[0] ?? { nome: 'Ana Lima' }; if (b.qual === 'aniversario') cartaoParabens(a, 9, m.aniversario, true); else cartaoCobrar({ aluno: a, deve: 12000, itens: [{ nome: `Mensalidade de ${D.MESES[Number(hoje.slice(5, 7)) - 1]}`, detalhe: `Vence em ${D.dataBr(`${hoje.slice(0, 7)}-10`)}`, valor: D.dinheiro(12000) }] }, D.mesDe(hoje), m.cobranca, true); },
+  parabens: (b) => { const x = D.aniversariantes(estado, ui.dia).find((y) => y.aluno.id === b.id); if (x) cartaoParabens(x.aluno, x.anos, D.mensagens(estado).aniversario); },
+  cobrar: (b) => { const c = D.contasDoMes(estado, ui.mesPag, hoje).find((x) => x.aluno.id === b.id); if (c?.deve) cartaoCobrar({ ...c, itens: c.cobrancas.filter((x) => FILTROS.abertas[1](D.situacao(x, hoje))).map(itemDaCobranca) }, ui.mesPag, D.mensagens(estado).cobranca); },
+  enviarImagem, copiarTexto: () => navigator.clipboard.writeText(ui.folha.texto).then(() => { $('#copiar').textContent = 'Mensagem copiada'; }, () => { $('#copiar').textContent = 'Não consegui copiar'; }),
   abrirCobranca: (b) => { ui.folha = null; folhaCobranca(b.id); },
   dispensar: (b) => { if (mudar((e) => D.mudarCobranca(e, b.id, { dispensada: true }, hoje))) { fecharFolha(); recado('Não será cobrado.'); desenhar(); } },
   desfazer: (b) => { if (mudar((e) => { const c = D.mudarCobranca(e, b.id, { pagoEm: null, valorPago: null, forma: null, dispensada: false }, hoje); if (c.mes > D.mesDe(hoje) && !D.avulsa(c)) e.cobrancas = e.cobrancas.filter((x) => x !== c); })) { fecharFolha(); recado('Voltou a ficar em aberto.'); desenhar(); } },
   maisSub: () => { ui.form.dados.subs.push(novoSub()); mexeu(); desenhar({ foco: `c-subs.${ui.form.dados.subs.length - 1}.nome` }); },
   maisOpcao: (b) => { const o = ui.form.dados.subs[b.i].opcoes; o.push(novaOpcao()); mexeu(); desenhar({ foco: `c-subs.${b.i}.opcoes.${o.length - 1}.dias-0` }); },
-  tirarSub: async (b) => { const l = ui.form.dados.subs; if (await podeRemover('Remover este sub nome?', l[b.i].opcoes)) { l.splice(Number(b.i), 1); ui.erros = {}; mexeu(); desenhar(); } },
+  tirarSub: async (b) => { const l = ui.form.dados.subs; if (await podeRemover(D.ehProduto(ui.form.dados) ? 'Remover este tamanho?' : 'Remover este sub nome?', l[b.i].opcoes)) { l.splice(Number(b.i), 1); ui.erros = {}; mexeu(); desenhar(); } },
   tirarOpcao: async (b) => { const l = ui.form.dados.subs[b.i].opcoes; if (await podeRemover('Remover esta opção?', [l[b.j]])) { l.splice(Number(b.j), 1); ui.erros = {}; mexeu(); desenhar(); } },
   abrirTurma: (b) => folhaTurma(Number(b.i), Number(b.j)), cadastrarNome,
   tirarDaTurma: (b) => { const t = ui.form.turmas; t[b.opcao] = t[b.opcao].filter((id) => id !== b.id); mexeu(); desenhar(); },
@@ -498,11 +571,11 @@ const ACOES = {
     const s = ui.form.dados, usam = D.alunosDe(estado, { servicoId: s.id }).sort(D.porNome), produto = D.ehProduto(s), devem = nomesDe(produto ? Object.values(D.turmasDoServico(estado, s.id)).flat() : []);
     if (devem.length) return informar('Há cobranças em aberto', `Receba antes, ou tire da lista e salve: ${devem.map((a) => a.nome).join(', ')}.`);
     if (usam.length) return informar('Este serviço tem alunos', `Troque antes o serviço de: ${usam.map((a) => a.nome).join(', ')}.`);
-    if (await perguntar(`Excluir o ${produto ? 'produto' : 'serviço'}?`, `${s.nome} sai da lista, com os sub nomes e valores.${produto ? ' Os pagamentos já recebidos continuam.' : ''}${estado.despesas.some((d) => d.onde === s.id) ? ' As despesas já anotadas continuam no resumo.' : ''}`, 'Excluir') && mudar((e) => { e.servicos = e.servicos.filter((x) => x.id !== s.id); })) terminou(produto ? 'Produto excluído.' : 'Serviço excluído.', '#/cadastro/servicos');
+    if (await perguntar(`Excluir o ${produto ? 'produto' : 'serviço'}?`, `${s.nome} sai da lista, com os sub nomes e valores.${produto ? ' Os pagamentos já recebidos continuam.' : ''}${estado.despesas.some((d) => d.onde === s.id) ? ' As despesas já anotadas continuam no resumo.' : ''}`, 'Excluir') && mudar((e) => { e.servicos = e.servicos.filter((x) => x.id !== s.id); })) terminou(produto ? 'Produto excluído.' : 'Serviço excluído.', `#/cadastro/${produto ? 'estoque' : 'servicos'}`);
   },
   apagarAluno: async () => {
     const a = ui.form.dados, pagos = estado.cobrancas.filter((c) => c.alunoId === a.id && c.pagoEm).length;
-    if (await perguntar('Excluir o aluno?', `${a.nome} e ${pagos ? `${plural(pagos, 'pagamento recebido', 'pagamentos recebidos')} serão apagados` : 'as cobranças serão apagados'}, sem volta. Para só parar de cobrar, marque como inativo.`, 'Excluir') && mudar((e) => { e.alunos = e.alunos.filter((x) => x.id !== a.id); })) terminou('Aluno excluído.', '#/cadastro/alunos');
+    if (await perguntar('Excluir o aluno?', `${a.nome} e ${pagos ? `${plural(pagos, 'pagamento recebido', 'pagamentos recebidos')} serão apagados` : 'as cobranças serão apagados'}, sem volta. Para só parar de cobrar, marque como inativo.`, 'Excluir') && mudar((e) => D.apagarAluno(e, a.id))) terminou('Aluno excluído.', '#/cadastro/alunos');
   },
   fazerCopia: () => {
     const nome = `primeiro-toque-${hoje}.json`, texto = D.gerarCopia({ ...estado, copiaEm: hoje });
@@ -521,8 +594,8 @@ function baixar(arquivo) { const url = URL.createObjectURL(arquivo), a = Object.
 const ENVIOS = {
   salvarServico: () => {
     const s = ui.form.dados, erros = D.conferirServico(s, estado.servicos); if (Object.keys(erros).length) return mostrarErros(erros);
-    s.nome = s.nome.trim(); for (const x of s.subs) { x.nome = x.nome.trim(); for (const o of x.opcoes) { if (o.livre) o.dias = []; else delete o.livre; if (!o.hora) delete o.hora; o.dias.sort((a, b) => a - b); } }
-    const { turmas, novos } = ui.form; if (mudar((e) => D.guardarServico(e, s, turmas, novos, hoje))) terminou(D.ehProduto(s) ? 'Produto salvo.' : 'Serviço salvo.', '#/cadastro/servicos');
+    s.nome = s.nome.trim(); for (const x of s.subs) { x.nome = x.nome.trim(); for (const o of x.opcoes) { if (o.livre) o.dias = []; else delete o.livre; if (!o.hora) delete o.hora; o.estoque ?? delete o.estoque; o.dias.sort((a, b) => a - b); } }
+    const { turmas, novos } = ui.form; if (mudar((e) => D.guardarServico(e, s, turmas, novos, hoje))) terminou(D.ehProduto(s) ? 'Produto salvo.' : 'Serviço salvo.', `#/cadastro/${D.ehProduto(s) ? 'estoque' : 'servicos'}`);
   },
   salvarCategoria: () => {
     const { dados, alunos, novos } = ui.form, erros = D.conferirCategoria(dados, estado.categorias); if (Object.keys(erros).length) return mostrarErros(erros);
@@ -533,7 +606,11 @@ const ENVIOS = {
     for (const k of ['nome', 'responsavel', 'obs']) a[k] = a[k].trim();
     for (const p of a.planos) { if (!p.hora || p.hora === D.acharPlano(estado, p)?.opcao.hora) delete p.hora; p.dias?.sort((x, y) => x - y); }
     const { tirar, novas } = ui.form; if (a.ativo && !a.planos.length && !novas.length && soServicos().length && !await perguntar('Salvar sem serviço?', `${a.nome} não aparece no calendário nem em Pagamentos até ter um serviço.`, 'Salvar assim', false)) return;
-    if (mudar((e) => D.guardarAluno(e, a, tirar, novas, hoje))) terminou('Aluno salvo.', '#/cadastro/alunos');
+    if (mudar((e) => D.guardarAluno(e, a, tirar, novas, hoje))) {
+      // Conta quanto sobrou do que acabou de sair do estoque.
+      const baixa = [...new Set(novas.map((p) => p.opcaoId))].map((o) => D.acharPlano(estado, novas.find((p) => p.opcaoId === o))).filter((p) => p?.opcao.estoque !== undefined).map((p) => ` ${D.nomeProduto(p.servico, p.sub)}: ${D.textoEstoque(p.opcao.estoque)}.`);
+      terminou(`Aluno salvo.${baixa.join('')}`, '#/cadastro/alunos');
+    }
   },
   // Enter do teclado na folha de alunos: cadastra o nome novo ou marca o único achado.
   nomeDigitado: () => { const l = achadosTurma().filter((a) => a.ativo); if (daParaCadastrar() && !l.length) cadastrarNome(); else if (ui.folha.busca && l.length === 1) { ui.folha.ids.add(l[0].id); limparBusca(); } else document.activeElement.blur(); },
@@ -543,6 +620,11 @@ const ENVIOS = {
     const falta = e.valor > 0 && !e.alunos.length; if (!e.valor) delete e.valor; if (!e.alunos.length) delete e.alunos;
     if (mudar((x) => D.guardarEvento(x, e, novos))) { ui.dia = e.data; ui.mes = D.mesDe(e.data); terminou(falta ? 'Evento salvo. Falta escolher os alunos.' : 'Evento salvo.', '#/calendario'); }
   },
+  salvarEstoque: () => {
+    const f = ui.folha, n = f.dados.total; f.erros = {}; if (n === null) { f.erros.total = 'Informe a quantidade.'; return folhaEstoque(f.id); }
+    if (mudar((e) => D.guardarEstoque(e, f.id, n))) { fecharFolha(); recado('Estoque salvo.'); desenhar(); }
+  },
+  salvarConfig: () => { const { dados } = ui.form; if (mudar((e) => D.guardarMensagens(e, dados))) { ui.sujo = false; ui.form = null; recado('Configurações salvas.'); desenhar(); } },
   salvarDespesa: () => {
     const d = ui.form.dados, erros = D.conferirDespesa(d); if (Object.keys(erros).length) return mostrarErros(erros);
     if (mudar((e) => D.guardarDespesa(e, d))) { ui.mesPag = D.mesDe(d.data); terminou('Despesa salva.', '#/pagamentos/resumo'); }
@@ -570,8 +652,9 @@ document.addEventListener('input', (e) => {
   if ((tipo === 'telefone' || tipo === 'digitada') && el.selectionStart === el.value.length && e.inputType !== 'deleteContentBackward') el.value = (tipo === 'telefone' ? D.telefone : D.mascaraData)(el.value);
   if (tipo === 'dia') { const dias = pegar(dados, c), n = Number(el.value); por(dados, c, el.checked ? [...dias, n] : dias.filter((d) => d !== n)); }
   else if (c === 'cobrarDesde') { f.escolheuMes = true; D.escolherMes(dados, el.value); }
-  else por(dados, c, tipo === 'dinheiro' ? D.lerValor(el.value) : tipo === 'digitada' ? D.lerData(el.value) : tipo === 'numero' ? Number(el.value) : tipo === 'marcado' ? el.checked : tipo === 'simnao' ? el.value === 'sim' : el.value);
+  else por(dados, c, tipo === 'dinheiro' ? D.lerValor(el.value) : tipo === 'digitada' ? D.lerData(el.value) : tipo === 'quantidade' ? D.lerQuantidade(el.value) : tipo === 'numero' ? Number(el.value) : tipo === 'marcado' ? el.checked : tipo === 'simnao' ? el.value === 'sim' : el.value);
   delete (naFolha ? ui.folha.erros : ui.erros)[c]; (naFolha ? folha : document).querySelector(`#${CSS.escape(`e-${c}`)}`)?.remove(); el.removeAttribute('aria-invalid');
+  if (naFolha && c === 'chegaram') { const x = todasOpcoes().find((y) => y.opcao.id === f.id); dados.total = x.opcao.estoque + (dados.chegaram ?? 0); $('#c-total').value = dados.total; }
   if (naFolha) return;
   if (c === 'vencimento' || c === 'ativo') acertarMes();
   // O horário do serviço muda o que falta em cada aluno. Troca só as fichas, para não tirar a pessoa do campo.
@@ -586,6 +669,7 @@ document.addEventListener('change', (e) => {
   } else if (el.id === 'mais-categoria') {
     const e = ui.form.dados, c = estado.categorias.find((x) => x.id === el.value), ids = c ? D.faltamNoEvento(estado, e, c.id) : []; if (!ids.length) return;
     e.alunos = [...e.alunos, ...ids]; recado(`${c.nome}: ${plural(ids.length, 'aluno adicionado', 'alunos adicionados')}.`); mexeu(); desenhar();
+  } else if (el.id === 'foto' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; I.reduzirFoto(arquivo).then((imagem) => { if (ui.form?.tipo !== 'config') return; ui.form.dados.aniversario.imagem = imagem; mexeu(); desenhar(); }, () => informar('Não deu para usar esta imagem', 'Escolha uma foto ou um print guardado no aparelho.'));
   } else if (el.id === 'arquivo' && el.files[0]) { const arquivo = el.files[0]; el.value = ''; restaurar(arquivo); }
   else if (el.dataset.tipo === 'dinheiro') el.value = D.valorCampo(D.lerValor(el.value)); else if (el.dataset.tipo === 'digitada') el.value = D.mascaraData(el.value); else if (el.dataset.tipo === 'telefone') { el.value = D.telefone(el.value); ui.form.dados.whatsapp = el.value; }
 });

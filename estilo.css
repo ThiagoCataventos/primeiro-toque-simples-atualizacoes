@@ -43,6 +43,8 @@ main:focus, dialog:focus { outline: none; }
 .versao.girando svg { animation: gira 1s linear infinite; } @keyframes gira { to { transform: rotate(360deg); } }
 .abas { max-width: var(--largura); margin: 0 auto; display: flex; padding: 0 16px; }
 .abas a { flex: 1; text-align: center; padding: 12px 4px; min-height: 48px; font-weight: 600; color: var(--cinza); text-decoration: none; border-bottom: 4px solid transparent; }
+/* Cinco abas: letra menor para caber em uma linha. Com a letra do celular grande, passam para duas. */
+.abas.cinco { flex-wrap: wrap; padding: 0 4px; } .abas.cinco a { flex: 1 1 auto; padding: 14px 4px; font-size: 14px; white-space: nowrap; }
 .abas a[aria-current] { color: var(--verde); font-weight: 700; border-color: var(--coral); }
 #tela { max-width: var(--largura); margin: 0 auto; padding: 16px 16px calc(var(--menu) + var(--baixo) + 32px); display: flex; flex-direction: column; gap: 16px; }
 #menu { position: fixed; inset: auto 0 0; z-index: 5; background: var(--branco); border-top: 1px solid var(--linha); padding-bottom: var(--baixo); display: flex; justify-content: center; }
@@ -106,6 +108,7 @@ main:focus, dialog:focus { outline: none; }
 .dia { position: relative; height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 600; font-size: 18px; line-height: 1; }
 .dia i { position: absolute; bottom: 6px; display: flex; gap: 3px; height: 7px; }
 .dia b { width: 7px; height: 7px; border-radius: 50%; background: var(--verde); }
+.dia .festa { width: 9px; height: 9px; margin-top: -1px; background: #ffc61a; box-shadow: 0 0 0 1px #8a6200; } .dia[aria-pressed=true] .festa { background: #ffc61a; box-shadow: none; } .dia.pronto i { left: auto; right: 4px; top: 5px; bottom: auto; transform: none; }
 .dia.hoje { box-shadow: inset 0 0 0 2px var(--verde); }
 .dia[aria-pressed=true] { background: var(--verde); color: var(--branco); }
 .dia[aria-pressed=true] b { background: var(--branco); }
@@ -136,10 +139,18 @@ main:focus, dialog:focus { outline: none; }
 /* Pagamentos */
 .conta .topo { background: var(--verde-claro); min-height: 56px; } .conta .topo p { margin: 0; } .conta .topo .fim { flex-direction: row; align-items: baseline; gap: 6px; } .conta .topo .num { font-size: 19px; }
 .conta .meio .menor { display: block; } .conta .depois { padding: 10px 14px; }
+/* Aniversário, cobrança e estoque */
+.festas .selo { background: #ffedb0; color: #6f4e00; } .zap { color: var(--ok); display: grid; place-items: center; flex: none; } .festas .zap { width: 44px; } .zap svg { width: 26px; height: 26px; }
+.conta .topo .fim:has(+ .zap) { margin-left: auto; } .conta .topo .zap { width: 44px; height: 44px; margin: -6px -8px -6px auto; background: var(--branco); }
+.conta button.linha > svg { width: 18px; height: 18px; color: var(--verde); }
+.envio img { display: block; margin: 0 auto; max-width: 100%; max-height: 48dvh; border-radius: 12px; border: 1px solid var(--linha); }
+.foto { display: block; max-width: 100%; max-height: 220px; margin: 0 auto; border-radius: 12px; border: 1px solid var(--linha); }
+.config textarea { min-height: 132px; field-sizing: content; }
+.marcas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .marca { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--verde); color: var(--verde); font-size: 15px; font-weight: 700; }
 /* Resumo por serviço */
 .placar .contas { flex-direction: column; gap: 6px; } .contas div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .placar .contas dt { font-size: 17px; opacity: 1; }
 /* Nome comprido com valor grande: o valor desce para a linha de baixo, em vez de espremer o nome. */
-.conta .topo { flex-wrap: wrap; row-gap: 2px; } .conta .topo h2 { min-width: 45%; } .conta .topo p { margin-left: auto; }
+.conta .topo { flex-wrap: wrap; row-gap: 2px; } .conta .topo h2 { min-width: 45%; } .conta .topo:has(.zap) { gap: 8px; } .conta .topo:has(.zap) h2 { min-width: 34%; } .conta .topo p { margin-left: auto; }
 .conta .topo h2 .menor { font: 500 15px/1.3 Barlow, sans-serif; } .conta .negativo { color: var(--vermelho); }
 .conta .soma { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 14px; } .conta .soma + .soma { border-top: 0; padding-top: 0; }
 .conta .gasto .linha { min-height: 52px; padding: 8px 10px 8px 14px; gap: 8px; } .conta .gasto .meio { overflow-wrap: anywhere; } .conta .gasto svg { width: 18px; height: 18px; color: var(--verde); }
