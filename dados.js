@@ -6,7 +6,7 @@ export const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
 
-export const vazio = () => ({ versao: 3, servicos: [], categorias: [], alunos: [], cobrancas: [], eventos: [], aulas: [], copiaEm: null });
+export const vazio = () => ({ versao: 3, servicos: [], categorias: [], alunos: [], cobrancas: [], eventos: [], aulas: [], presencas: [], copiaEm: null });
 export const novoId = () => (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 // Datas: sempre texto AAAA-MM-DD e meses AAAA-MM, no horário do aparelho.
@@ -78,7 +78,7 @@ export const alunosDe = (estado, filtro) => estado.alunos.filter((a) => a.planos
 
 // Calendário: as turmas que treinam no dia, com os alunos. O aluno aparece a partir do dia em que foi cadastrado.
 export function treinosDoDia(estado, data) {
-  const dia = diaSemana(data), feitas = estado.aulas.filter((x) => x.data === data);
+  const dia = diaSemana(data), doDia = (x) => x.data === data, feitas = estado.aulas.filter(doDia), listas = estado.presencas.filter(doDia);
   // Sem dia definido, a turma só aparece no dia em que algum aluno treina.
   // Cada horário do mesmo sub nome é um treino. Os sem horário ficam no fim.
   return estado.servicos.flatMap((servico, cor) => servico.subs.flatMap((sub) => {
@@ -87,7 +87,10 @@ export function treinosDoDia(estado, data) {
       const p = plano.subId === sub.id && acharPlano(estado, plano); if (p && p.dias.includes(dia)) { por(p.hora).push(a); com.add(p.opcao.id); }
     }
     for (const o of sub.opcoes) if (!o.livre && o.dias.includes(dia) && !com.has(o.id)) por(o.hora || '');
-    return comFeitas([...horas].map(([hora, alunos]) => ({ servico, sub, cor, hora, alunos: alunos.sort(porNome) })), feitas.filter((x) => x.subId === sub.id));
+    // Quem já tem presença marcada continua na aula daquele dia, mesmo que depois tenha saído da turma.
+    const minhas = listas.filter((x) => x.subId === sub.id), presenca = Object.assign({}, ...minhas.map((x) => x.alunos)), nela = new Set([...horas.values()].flat());
+    for (const x of minhas) for (const a of estado.alunos) if (x.alunos[a.id] !== undefined && !nela.has(a)) { nela.add(a); por(horas.has(x.hora) || !horas.size ? x.hora : [...horas.keys()][0]).push(a); }
+    return comFeitas([...horas].map(([hora, alunos]) => ({ servico, sub, cor, hora, presenca, alunos: alunos.sort(porNome) })), feitas.filter((x) => x.subId === sub.id));
   })).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
 }
 // Junta a cada treino a marca de concluído. Se o horário do sub nome mudou depois, a marca acompanha o único treino que sobrou.
@@ -104,6 +107,23 @@ export function concluirAula(estado, data, subId, hora, hoje) {
 }
 // Marca o evento como concluído hoje, ou desfaz se já estava.
 export function concluirEvento(estado, id, hoje) { const e = estado.eventos.find((x) => x.id === id); if (!e) return; if (e.concluidoEm) delete e.concluidoEm; else e.concluidoEm = hoje; }
+// Presença: quem foi (true) e quem não foi (false). Sem marca, ninguém disse ainda.
+// A do evento fica nele. A da aula fica por dia e sub nome: o aluno só tem um horário em cada sub nome.
+export function marcarPresenca(estado, onde, ids, foi) {
+  if (onde.evento) {
+    const e = estado.eventos.find((x) => x.id === onde.evento); if (!e) return; e.presenca ??= {};
+    for (const id of ids) if (foi === null) delete e.presenca[id]; else e.presenca[id] = foi;
+    if (!Object.keys(e.presenca).length) delete e.presenca; return;
+  }
+  const minhas = estado.presencas.filter((x) => x.data === onde.data && x.subId === onde.subId);
+  for (const id of ids) {
+    let x = minhas.find((y) => y.alunos[id] !== undefined); if (foi === null) { if (x) delete x.alunos[id]; continue; }
+    x ??= minhas.find((y) => y.hora === onde.hora); if (!x) { x = { data: onde.data, subId: onde.subId, hora: onde.hora, alunos: {} }; minhas.push(x); estado.presencas.push(x); }
+    x.alunos[id] = foi;
+  }
+  estado.presencas = estado.presencas.filter((x) => Object.keys(x.alunos).length);
+}
+export function contarPresenca(alunos, presenca = {}) { const n = (v) => alunos.filter((a) => presenca[a.id] === v).length; return { foram: n(true), faltaram: n(false), semMarca: n(undefined) }; }
 export const eventosDoDia = (estado, data) => estado.eventos.filter((e) => e.data === data).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
 
 // Dia pronto: havia aula com aluno ou evento, e tudo foi concluído. Aula sem nenhum aluno não segura o dia.
@@ -195,6 +215,7 @@ export const alunosDoEvento = (estado, e) => [...new Set([...(e.alunos ?? []), .
 export function guardarEvento(estado, e, novos = []) {
   estado.alunos.push(...novos.filter((a) => e.alunos?.includes(a.id)));
   const i = estado.eventos.findIndex((x) => x.id === e.id); if (i < 0) estado.eventos.push(e); else estado.eventos[i] = e;
+  if (e.presenca) { e.presenca = Object.fromEntries(Object.entries(e.presenca).filter(([id]) => e.alunos?.includes(id))); if (!Object.keys(e.presenca).length) delete e.presenca; }
   const quer = new Set(e.valor ? e.alunos : []), certo = { mes: mesDe(e.data), valor: e.valor, vencimento: e.data, itens: [e.titulo] };
   estado.cobrancas = estado.cobrancas.filter((c) => c.evento !== e.id || c.pagoEm || quer.has(c.alunoId));
   for (const c of cobrancasDoEvento(estado, e.id)) if (c.pagoEm) quer.delete(c.alunoId); else { Object.assign(c, certo); quer.delete(c.alunoId); }
@@ -311,11 +332,13 @@ export function lerCopia(texto) {
 export function validarEstado(d) {
   const dias = (v) => Array.isArray(v) && v.every((n) => num(n) && n < 7), hora = (v) => v === undefined || (t(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
   const t = (v) => typeof v === 'string', data = (v) => t(v) && /^\d{4}-\d{2}-\d{2}$/.test(v), mes = (v) => t(v) && /^\d{4}-(0[1-9]|1[0-2])$/.test(v), num = (v) => Number.isInteger(v) && v >= 0;
+  const presenca = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'boolean');
   const certo = d && ['servicos', 'alunos', 'cobrancas', 'eventos'].every((k) => Array.isArray(d[k]))
     && d.servicos.every((s) => t(s.id) && t(s.nome) && (s.tipo === undefined || s.tipo === 'produto') && Array.isArray(s.subs) && s.subs.every((x) => t(x.id) && t(x.nome) && Array.isArray(x.opcoes) && x.opcoes.every((o) => t(o.id) && num(o.valor) && dias(o.dias) && (o.livre === undefined || o.livre === true) && hora(o.hora))))
     && d.alunos.every((a) => ['id', 'nome', 'nascimento', 'responsavel', 'whatsapp', 'obs'].every((k) => t(a[k])) && Array.isArray(a.planos) && a.planos.every((p) => p && t(p.servicoId) && t(p.subId) && t(p.opcaoId) && (p.dias === undefined || dias(p.dias)) && hora(p.hora)) && mes(a.cobrarDesde) && (a.retomada === undefined || mes(a.retomada)) && (a.categoria === undefined || t(a.categoria)) && data(a.criadoEm) && num(a.vencimento) && a.vencimento >= 1 && a.vencimento <= 31)
     && d.cobrancas.every((c) => t(c.id) && t(c.alunoId) && mes(c.mes) && data(c.vencimento) && num(c.valor) && Array.isArray(c.itens) && (c.partes === undefined || (Array.isArray(c.partes) && c.partes.every((p) => t(p?.nome) && num(p.valor)))) && (!c.pagoEm || (data(c.pagoEm) && num(c.valorPago))) && (c.produto === undefined || (t(c.produto?.servicoId) && t(c.produto.subId) && t(c.produto.opcaoId))) && (c.evento === undefined || t(c.evento)))
-    && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))))
+    && d.eventos.every((e) => t(e.id) && data(e.data) && t(e.titulo) && (e.concluidoEm === undefined || data(e.concluidoEm)) && (e.valor === undefined || num(e.valor)) && (e.alunos === undefined || (Array.isArray(e.alunos) && e.alunos.every(t))) && (e.presenca === undefined || presenca(e.presenca)))
+    && (d.presencas === undefined || (Array.isArray(d.presencas) && d.presencas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || (x.hora !== undefined && hora(x.hora))) && presenca(x.alunos))))
     && (d.categorias === undefined || (Array.isArray(d.categorias) && d.categorias.every((c) => c && t(c.id) && t(c.nome))))
     && (d.aulas === undefined || (Array.isArray(d.aulas) && d.aulas.every((x) => x && data(x.data) && t(x.subId) && (x.hora === '' || hora(x.hora)) && x.hora !== undefined && data(x.concluidoEm))));
   if (!certo) throw new Error('A cópia está incompleta ou foi alterada. Nada foi trocado.');

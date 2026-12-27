@@ -119,7 +119,19 @@ main:focus, dialog:focus { outline: none; }
 .treino > div { flex: 1; min-width: 0; } .treino .botao { width: 100%; min-height: 48px; margin-top: 14px; }
 .treino.feito h3, .treino.feito .num { color: var(--cinza); text-decoration: line-through; } .treino .pronta { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--verde); font-weight: 600; } .treino .pronta svg { width: 18px; height: 18px; flex: none; }
 .nomes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.nomes a { padding: 8px 14px; min-height: 40px; border-radius: 20px; background: var(--fundo); color: inherit; text-decoration: none; font-size: 16px; font-weight: 600; }
+.nomes > span { display: inline-flex; align-items: center; gap: 4px; } .nomes svg { width: 18px; height: 18px; flex: none; }
+.nomes > .foi { background: var(--verde-claro); color: var(--verde-escuro); } .nomes > .faltou { background: var(--vermelho-claro); color: var(--vermelho); }
+/* O botão da lista cobre o quadro todo: tocar em qualquer lugar abre. */
+.abre { position: relative; } .ver-lista { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; color: var(--verde); font-weight: 700; text-align: left; } .ver-lista::after { content: ''; position: absolute; inset: 0; }
+.ver-lista span { flex: 1; min-width: 0; } .ver-lista svg { width: 20px; height: 20px; flex: none; } .evento .ver-lista { width: calc(100% - 28px); margin: -4px 14px 8px; } .treino .ver-lista + *, .treino .abre + .botao { margin-top: 8px; }
+.so-voz { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.topo-presenca { display: flex; flex-direction: column; gap: 10px; } .topo-presenca p { font-weight: 600; }
+#folha:has(.chamada) > div { max-height: inherit; } .chamada { list-style: none; margin: 0; padding: 0; flex: 0 1 auto; min-height: 100px; overflow-y: auto; }
+.chamada li { display: flex; align-items: center; gap: 10px; padding: 6px 0; } .chamada li + li { border-top: 1px solid var(--linha); }
+.chamada a { flex: 1; min-width: 0; padding: 10px 0; color: inherit; font-weight: 600; text-decoration-color: #aab4a2; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.par { display: flex; gap: 6px; flex: none; } .par button { min-height: 44px; padding: 0 12px; border: 1.5px solid #aab4a2; border-radius: 10px; font-size: 15px; font-weight: 700; }
+.par .foi[aria-pressed=true] { background: var(--verde); border-color: var(--verde); color: var(--branco); } .par .nao[aria-pressed=true] { background: var(--vermelho); border-color: var(--vermelho); color: var(--branco); }
+.nomes a, .nomes > span { padding: 8px 14px; min-height: 40px; border-radius: 20px; background: var(--fundo); color: inherit; text-decoration: none; font-size: 16px; font-weight: 600; }
 
 /* Pagamentos */
 .conta .topo { background: var(--verde-claro); min-height: 56px; } .conta .topo p { margin: 0; } .conta .topo .fim { flex-direction: row; align-items: baseline; gap: 6px; } .conta .topo .num { font-size: 19px; }

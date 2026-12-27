@@ -91,7 +91,7 @@ const lista = (c, rotulo, opcoes, escolhido, redesenha = false) => h`<div class=
 // Versão e atualização ------------------------------------------------------------
 // O Android procura, baixa e abre a instalação (Atualizacao.java) e conta aqui em que ponto está.
 // No navegador e no iPhone, quem troca os arquivos é o sw.js, e a página abre de novo sozinha.
-const VERSAO = celular?.versao() ?? '1.13.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
+const VERSAO = celular?.versao() ?? '1.14.0', versao = { ponto: 'parado', nova: '', parte: 0, vista: 0 };
 // Selo pequeno ao lado do "+". Fica coral quando há versão nova, e um toque baixa e instala.
 const miolo = () => h`<span class="num">${versao.ponto === 'baixando' ? `${versao.parte}%` : `V ${VERSAO}`}</span>${ico('atualizar')}`;
 const falaVersao = () => (versao.ponto === 'baixando' ? 'Baixando a atualização' : versao.nova ? `Atualizar para a versão ${versao.nova}` : `Versão ${VERSAO}. Procurar atualização`);
@@ -120,15 +120,27 @@ window.atualizacao = (ponto, valor, pedido) => {
 // Calendário -------------------------------------------------------------------
 // Tocar no evento abre para mudar. O botão de baixo marca como concluído, e o mesmo botão desfaz.
 const nomesClicaveis = (l) => l.length > 0 && h`<div class="nomes">${l.map((a) => h`<a href="#/aluno/${a.id}">${a.nome}</a>`)}</div>`;
+// Presença: o quadro inteiro abre a lista, e cada nome já mostra quem foi e quem não foi.
+const nomesMarcados = (l, presenca = {}) => l.length > 0 && h`<div class="nomes">${l.map((a) => { const foi = presenca[a.id]; return foi === undefined ? h`<span>${a.nome}</span>` : h`<span class="${foi ? 'foi' : 'faltou'}">${ico(foi ? 'certo' : 'fechar')}${a.nome}<span class="so-voz">: ${foi ? 'foi' : 'não foi'}</span></span>`; })}</div>`;
+function textoPresenca(l, presenca) {
+  const n = D.contarPresenca(l, presenca);
+  return [n.foram && plural(n.foram, 'foi', 'foram'), n.faltaram && plural(n.faltaram, 'não foi', 'não foram'), n.semMarca && `${n.semMarca} sem marcar`].filter(Boolean).join(', ');
+}
+function botaoPresenca(id, l, presenca, data, nome, dados) {
+  const n = D.contarPresenca(l, presenca), texto = n.semMarca < l.length ? textoPresenca(l, presenca) : data > hoje ? 'Ver a lista de alunos' : 'Marcar quem foi';
+  return h`<button type="button" class="ver-lista" id="${id}" data-acao="abrirPresenca" ${dados} aria-label="${texto}. Abrir a lista de ${nome}">${ico('alunos')}<span>${texto}</span>${ico('avancar')}</button>`;
+}
+const alunosNoEvento = (e) => estado.alunos.filter((a) => e.alunos?.includes(a.id)).sort(D.porNome);
 function linhaEvento(e) {
-  const feito = !!e.concluidoEm, l = estado.alunos.filter((a) => e.alunos?.includes(a.id)).sort(D.porNome), c = D.cobrancasDoEvento(estado, e.id).filter((x) => !x.dispensada);
+  const feito = !!e.concluidoEm, l = alunosNoEvento(e), c = D.cobrancasDoEvento(estado, e.id).filter((x) => !x.dispensada);
   const conta = [e.valor > 0 ? `${D.dinheiro(e.valor)} por aluno` : l.length > 0 && plural(l.length, 'aluno', 'alunos'), e.valor > 0 && (c.length ? `Pagos: ${c.filter((x) => x.pagoEm).length} de ${c.length}` : !l.length && 'Falta escolher os alunos')].filter(Boolean);
-  return h`<li class="evento ${feito && 'feito'}"><a class="linha" href="#/evento/${e.id}"><span class="selo">${ico(feito ? 'certo' : 'bandeira')}</span><span class="meio"><strong>${e.titulo}</strong>${e.obs && h`<span class="menor">${e.obs}</span>`}${conta.map((x) => h`<span class="menor">${x}</span>`)}${feito && h`<span class="menor">Concluído em ${D.dataBr(e.concluidoEm)}</span>`}</span>${e.hora && h`<strong class="num">${e.hora}</strong>`}</a>${nomesClicaveis(l)}
+  const topo = h`<span class="selo">${ico(feito ? 'certo' : 'bandeira')}</span><span class="meio"><strong>${e.titulo}</strong>${e.obs && h`<span class="menor">${e.obs}</span>`}${conta.map((x) => h`<span class="menor">${x}</span>`)}${feito && h`<span class="menor">Concluído em ${D.dataBr(e.concluidoEm)}</span>`}</span>${e.hora && h`<strong class="num">${e.hora}</strong>`}`;
+  return h`<li class="evento ${feito && 'feito'}">${l.length ? h`<div class="abre"><div class="linha">${topo}</div>${nomesMarcados(l, e.presenca)}${botaoPresenca(`li-${e.id}`, l, e.presenca, e.data, e.titulo, h`data-evento="${e.id}"`)}</div>` : h`<a class="linha" href="#/evento/${e.id}">${topo}</a>`}
     <button class="botao ${feito ? 'texto' : 'suave'}" id="ev-${e.id}" data-acao="concluirEvento" data-id="${e.id}" aria-label="${feito ? 'Desfazer a conclusão de' : 'Concluir'} ${e.titulo}">${!feito && ico('certo')}${feito ? 'Desfazer' : 'Concluir'}</button></li>`;
 }
 function quadroTreino(t) {
   const feito = !!t.feita, nome = `${t.servico.nome} ${t.sub.nome}${t.hora && ` das ${t.hora}`}`;
-  return h`<section class="cartao treino ${feito && 'feito'}" style="--cor:${CORES[t.cor % CORES.length]}"><div><div class="lado" style="justify-content:space-between;align-items:baseline"><h3>${t.sub.nome}</h3>${t.hora && h`<strong class="num">${t.hora}</strong>`}</div><p class="menor">${t.servico.nome} · ${t.alunos.length ? plural(t.alunos.length, 'aluno', 'alunos') : 'nenhum aluno ainda'}</p>${feito && h`<p class="menor pronta">${ico('certo')}Concluída em ${D.dataBr(t.feita.concluidoEm)}</p>`}${nomesClicaveis(t.alunos)}
+  return h`<section class="cartao treino ${feito && 'feito'}" style="--cor:${CORES[t.cor % CORES.length]}"><div><div class="abre"><div class="lado" style="justify-content:space-between;align-items:baseline"><h3>${t.sub.nome}</h3>${t.hora && h`<strong class="num">${t.hora}</strong>`}</div><p class="menor">${t.servico.nome} · ${t.alunos.length ? plural(t.alunos.length, 'aluno', 'alunos') : 'nenhum aluno ainda'}</p>${feito && h`<p class="menor pronta">${ico('certo')}Concluída em ${D.dataBr(t.feita.concluidoEm)}</p>`}${nomesMarcados(t.alunos, t.presenca)}${t.alunos.length > 0 && botaoPresenca(`la-${t.sub.id}-${t.hora}`, t.alunos, t.presenca, ui.dia, nome, h`data-sub="${t.sub.id}" data-hora="${t.hora}"`)}</div>
     <button class="botao ${feito ? 'texto' : 'suave'}" id="tr-${t.sub.id}-${t.hora}" data-acao="concluirAula" data-sub="${t.sub.id}" data-hora="${t.hora}" aria-label="${feito ? 'Desfazer a conclusão de' : 'Concluir'} ${nome}">${!feito && ico('certo')}${feito ? 'Desfazer' : 'Concluir'}</button></div></section>`;
 }
 // Só no Safari do iPhone, antes de virar ícone. O iPhone guarda os dados do Safari e os do ícone em lugares separados.
@@ -392,6 +404,27 @@ function mudouMarcados() { const g = $('#grupos'), manter = document.activeEleme
 function cadastrarNome() { const f = ui.folha, a = { ...D.novoAluno(hoje), nome: f.busca.trim() }; f.novos.push(a); f.ids.add(a.id); limparBusca(); }
 function limparBusca() { ui.folha.busca = ''; $('#busca-aluno').value = ''; mudouTurma(); $('#marcar').scrollTop = 0; }
 
+// Lista de presença do evento ou da aula. Cada toque já grava, como em Concluir.
+function acharPresenca(f) {
+  if (f.evento) { const e = estado.eventos.find((x) => x.id === f.evento); return e && { nome: e.titulo, data: e.data, hora: e.hora, alunos: alunosNoEvento(e), presenca: e.presenca ?? {} }; }
+  const t = D.treinosDoDia(estado, f.data).find((x) => x.sub.id === f.subId && x.hora === f.hora); return t && { nome: `${t.servico.nome} · ${t.sub.nome}`, data: f.data, hora: t.hora, alunos: t.alunos, presenca: t.presenca };
+}
+function topoPresenca({ alunos, presenca }) {
+  const n = D.contarPresenca(alunos, presenca), atalho = n.semMarca === alunos.length ? 'Todos foram' : n.semMarca ? 'Os outros foram' : !n.faltaram && 'Desmarcar todos';
+  return h`<p role="status">${n.semMarca === alunos.length ? 'Marque quem foi e quem não foi.' : textoPresenca(alunos, presenca)}</p>${atalho && h`<button type="button" class="botao suave" id="todos-foram" data-acao="todosForam">${n.semMarca > 0 && ico('certo')}${atalho}</button>`}`;
+}
+const linhasPresenca = ({ alunos, presenca }) => h`${alunos.map((a) => h`<li><a href="#/aluno/${a.id}">${a.nome}</a><span class="par" role="group" aria-label="${a.nome}">${[['foi', 'sim', 'Foi', true], ['nao', 'nao', 'Não foi', false]].map(([id, v, texto, foi]) => h`<button type="button" class="${id}" id="${id}-${a.id}" data-acao="presenca" data-id="${a.id}" data-foi="${v}" aria-pressed="${String(presenca[a.id] === foi)}">${texto}</button>`)}</span></li>`)}`;
+function folhaPresenca(f) {
+  const x = acharPresenca(f); if (!x) return;
+  abrirFolha(h`<div><div><h2 id="folha-titulo">${x.nome}</h2><p class="menor">${D.dataLonga(x.data)}${x.hora && `, ${x.hora}`}</p></div><div class="topo-presenca" id="topo-presenca">${topoPresenca(x)}</div>
+    <ul class="chamada" id="chamada">${linhasPresenca(x)}</ul><div class="acoes"><button type="button" class="botao" data-acao="fechar">Pronto</button>${f.evento && h`<a class="botao texto" href="#/evento/${f.evento}">Editar evento</a>`}</div></div>`, f);
+}
+function marcarPresenca(ids, foi) {
+  const f = ui.folha, manter = document.activeElement?.id; if (!mudar((e) => D.marcarPresenca(e, f, ids, foi))) return;
+  desenhar(); const x = acharPresenca(f); if (!x?.alunos.length) return fecharFolha();
+  $('#topo-presenca').innerHTML = junta(topoPresenca(x)); $('#chamada').innerHTML = junta(linhasPresenca(x)); (document.getElementById(manter) ?? folha).focus({ preventScroll: true });
+}
+
 // Ações dos botões -------------------------------------------------------------------
 const mexeu = () => { ui.sujo = true; };
 function mostrarErros(e) { ui.erros = e; const primeiro = Object.keys(e)[0]; desenhar(); const el = document.querySelector(`[data-campo="${CSS.escape(primeiro)}"]`); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' }); recado('Falta preencher um campo.'); }
@@ -410,6 +443,10 @@ const ACOES = {
     const c = ui.form.dados, n = D.alunosDaCategoria(estado, c.id).length;
     if (await perguntar('Excluir a categoria?', `${c.nome} sai da lista.${n ? ` ${plural(n, 'aluno fica', 'alunos ficam')} sem categoria, mas o cadastro ${n === 1 ? 'dele' : 'deles'} continua.` : ''}`, 'Excluir') && mudar((e) => D.apagarCategoria(e, c.id))) terminou('Categoria excluída.', '#/cadastro/categorias');
   },
+  abrirPresenca: (b) => folhaPresenca(b.evento ? { evento: b.evento } : { data: ui.dia, subId: b.sub, hora: b.hora }),
+  // Tocar de novo na mesma resposta tira a marca.
+  presenca: (b) => { const foi = b.foi === 'sim'; marcarPresenca([b.id], acharPresenca(ui.folha).presenca[b.id] === foi ? null : foi); },
+  todosForam: () => { const { alunos, presenca } = acharPresenca(ui.folha), sem = alunos.filter((a) => presenca[a.id] === undefined); marcarPresenca((sem.length ? sem : alunos).map((a) => a.id), sem.length ? true : null); },
   concluirAula: (b) => { let feita; if (mudar((e) => { feita = D.concluirAula(e, ui.dia, b.sub, b.hora, hoje); })) { recado(feita ? 'Aula concluída.' : 'Aula em aberto de novo.'); desenhar(); } },
   concluirEvento: (b) => { if (mudar((e) => D.concluirEvento(e, b.id, hoje))) { recado(estado.eventos.find((x) => x.id === b.id).concluidoEm ? 'Evento concluído.' : 'Evento em aberto de novo.'); desenhar(); } },
   apagarEvento: async () => {
